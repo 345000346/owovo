@@ -233,6 +233,7 @@ function renderTimeline() {
 
   const fragment = document.createDocumentFragment();
   const usedIds = new Set();
+  const years = [];
   let lastYear = null;
 
   love.chronicle.events.forEach((event) => {
@@ -241,11 +242,13 @@ function renderTimeline() {
 
     const year = toTargetWallTime(eventDate).getUTCFullYear();
     if (year !== lastYear) {
+      const yearId = `y-${year}`;
       const yearItem = document.createElement("li");
       yearItem.className = "timeline-year";
-      yearItem.setAttribute("aria-hidden", "true");
+      yearItem.id = yearId;
       yearItem.textContent = String(year);
       fragment.append(yearItem);
+      years.push({ year, id: yearId });
       lastYear = year;
     }
 
@@ -295,6 +298,20 @@ function renderTimeline() {
   });
 
   timeline.replaceChildren(fragment);
+
+  const yearsNav = document.querySelector("[data-timeline-years]");
+  if (yearsNav && years.length > 1) {
+    const navFragment = document.createDocumentFragment();
+    years.forEach(({ year, id }) => {
+      const link = document.createElement("a");
+      link.className = "timeline-year-link";
+      link.href = `#${id}`;
+      link.textContent = String(year);
+      navFragment.append(link);
+    });
+    yearsNav.replaceChildren(navFragment);
+    yearsNav.hidden = false;
+  }
 }
 
 function setupRevealAnimations() {
@@ -405,6 +422,9 @@ function setupTocSpy() {
 
   if (!entries.length) return;
 
+  const progressBar = document.querySelector(".toc-progress");
+  const timeline = document.querySelector(".timeline");
+
   const setActive = (activeLink) => {
     links.forEach((item) => {
       const active = item === activeLink;
@@ -412,6 +432,27 @@ function setupTocSpy() {
       if (active) item.setAttribute("aria-current", "true");
       else item.removeAttribute("aria-current");
     });
+  };
+
+  const syncProgress = () => {
+    if (progressBar) {
+      const maxScroll = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+      const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      progressBar.style.setProperty("--read-progress", ratio.toFixed(4));
+    }
+
+    if (timeline && !prefersReducedMotion()) {
+      const rect = timeline.getBoundingClientRect();
+      const anchor = window.innerHeight * 0.55;
+      const ratio =
+        rect.height > 0
+          ? Math.min(1, Math.max(0, (anchor - rect.top) / rect.height))
+          : 0;
+      timeline.style.setProperty("--timeline-progress", ratio.toFixed(4));
+    }
   };
 
   const sync = () => {
@@ -431,6 +472,7 @@ function setupTocSpy() {
     if (reachBottom) current = entries[entries.length - 1];
 
     setActive(current ? current.link : null);
+    syncProgress();
   };
 
   sync();

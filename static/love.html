@@ -39,17 +39,25 @@
       href="/love/fonts/cormorant-garamond-subset.woff2?v=20261205"
       crossorigin
     />
-    <link rel="stylesheet" href="/love/love.css?v=20261205" />
+    <link rel="stylesheet" href="/love/love.css?v=20261205-2" />
   </head>
   <body data-pagefind-ignore>
+    <div class="paper-grain" aria-hidden="true"></div>
     <a class="skip-link" href="#letter">跳到正文</a>
 
     <main class="memorial-page">
       <section class="cover" id="top" aria-labelledby="coverTitle">
-        <div class="cover-frame" aria-hidden="true"></div>
+        <div class="cover-glow" aria-hidden="true"></div>
+        <div class="cover-frame" aria-hidden="true">
+          <span class="cover-frame-inner"></span>
+        </div>
         <div class="cover-inner">
           <p class="cover-kicker">
-            始于 <span data-love-start-display>2021.08.13</span>
+            <span class="kicker-rule" aria-hidden="true"></span>
+            <span class="kicker-text"
+              >始于 <span data-love-start-display>2021.08.13</span></span
+            >
+            <span class="kicker-rule" aria-hidden="true"></span>
           </p>
           <h1 class="cover-title" id="coverTitle">我们的纪念册</h1>
           <p class="cover-subtitle">
@@ -58,6 +66,14 @@
           </p>
 
           <div class="cover-timer">
+            <span class="timer-emblem" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none">
+                <path
+                  d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"
+                  fill="currentColor"
+                />
+              </svg>
+            </span>
             <span class="timer-label" id="loveTimerLabel"
               >我们已经相爱了多久</span
             >
@@ -101,7 +117,9 @@
 
       <nav class="toc" id="toc" aria-label="纪念册目录">
         <div class="toc-inner">
-          <p class="toc-label">目录</p>
+          <p class="toc-label">
+            <a class="toc-brand" href="#top">目录</a>
+          </p>
           <ol class="toc-list" data-toc-list>
             <li><a href="#letter" data-toc-link>扉页</a></li>
             <li><a href="#themes" data-toc-link>章节</a></li>
@@ -109,6 +127,7 @@
             <li><a href="#epilogue" data-toc-link>以后</a></li>
           </ol>
         </div>
+        <div class="toc-progress" aria-hidden="true"></div>
       </nav>
 
       <section class="section letter" id="letter" aria-labelledby="letterTitle">
@@ -204,6 +223,12 @@
               有些日期因为发生在日历上而被记住，有些日期因为发生在我们之间，而变得格外重要。
             </p>
           </header>
+          <nav
+            class="timeline-years"
+            aria-label="纪念节点"
+            data-timeline-years
+            hidden
+          ></nav>
           <ol class="timeline" data-timeline>
             <li class="timeline-fallback">
               <noscript>
@@ -224,6 +249,16 @@
         <div class="section-inner epilogue-inner">
           <p class="section-index">尾页</p>
           <h2 id="epilogueTitle">写给以后</h2>
+          <div class="epilogue-divider" aria-hidden="true">
+            <span class="epilogue-divider-line"></span>
+            <svg viewBox="0 0 24 24" width="11" height="11" fill="none">
+              <path
+                d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"
+                fill="currentColor"
+              />
+            </svg>
+            <span class="epilogue-divider-line"></span>
+          </div>
           <p>
             一见钟情是浪漫，日久生情是陪伴，而我最想要的，是未来每一次回头时，身边都还是你。
           </p>
@@ -233,9 +268,27 @@
           <p>
             这本纪念册还没有写完——等新的日子到来，我们会回来，把更多值得记住的瞬间，继续写进这里。
           </p>
-          <p class="epilogue-endmark">未完待续</p>
+          <p class="epilogue-endmark"><span>未完待续</span></p>
           <p class="back-to-cover-wrap">
-            <a class="back-to-cover" href="#top">回到封面</a>
+            <a class="back-to-cover" href="#top">
+              <svg
+                class="back-to-cover-icon"
+                viewBox="0 0 16 16"
+                width="13"
+                height="13"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M8 13V3.5M4 7.2L8 3.2L12 7.2"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span>回到封面</span>
+            </a>
           </p>
         </div>
       </section>
@@ -250,6 +303,6 @@
       <p>写给你，也写给我们的以后。</p>
     </footer>
 
-    <script type="module" src="/love/love.js?v=20261205"></script>
+    <script type="module" src="/love/love.js?v=20261205-2"></script>
   </body>
 </html>
