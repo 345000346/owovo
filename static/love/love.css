@@ -102,17 +102,6 @@
   }
 }
 
-@keyframes digitSettle {
-  from {
-    opacity: 0.35;
-    transform: translate3d(0, 0.5rem, 0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 *,
 *::before,
 *::after {
@@ -395,10 +384,6 @@ a:focus-visible {
   opacity: 0.45;
   margin-inline: 0.1rem 0.25rem;
   font-family: var(--font-serif-display);
-}
-
-.timer-value--changed {
-  animation: digitSettle 420ms var(--ease-out-quart);
 }
 
 .cover-timer noscript {
@@ -883,9 +868,8 @@ a:focus-visible {
   opacity: 0;
   transform: translate3d(0, 1.6rem, 0);
   transition:
-    opacity 900ms var(--ease-out-quint),
-    transform 900ms var(--ease-out-quint);
-  transition-delay: var(--reveal-delay, 0ms);
+    opacity 900ms var(--ease-out-quint) var(--reveal-delay, 0ms),
+    transform 900ms var(--ease-out-quint) var(--reveal-delay, 0ms);
 }
 
 [data-reveal].reveal-pending {
@@ -1037,7 +1021,6 @@ a:focus-visible {
   .cover-inner > *,
   .scroll-cue,
   [data-reveal],
-  .timer-value--changed,
   .timeline::before {
     opacity: 1 !important;
     transform: none !important;
@@ -1098,8 +1081,7 @@ a:focus-visible {
   /* 打印不依赖滚动状态与动画：所有揭示内容强制可见 */
   .cover-inner > *,
   [data-reveal],
-  .timeline::before,
-  .timer-value--changed {
+  .timeline::before {
     opacity: 1 !important;
     transform: none !important;
     animation: none !important;
