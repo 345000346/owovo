@@ -12,12 +12,6 @@ html {
   @include mixins.visuallyHidden;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-}
-
 // 主题切换的 View Transition（theme.js 触发）：新主题整页快照以圆形从点击处
 // 扩散覆盖旧主题（内容静止不翻转，视觉为颜色蔓延）。未提供坐标时从默认左下角。
 // --spread-x/--spread-y 由 theme.js 在真实点击时写入（px）；键盘/跨标签/系统变化走默认角。
@@ -75,12 +69,6 @@ html {
   transform: none;
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skip-link {
-    transition: none;
-  }
 }
 
 html,

@@ -44,7 +44,7 @@ $tocSideBreakpoint: 78em;
     padding: 0 0 0 1.15em;
     transition:
       opacity 0.3s ease,
-      visibility 0s linear 0.3s;
+      visibility 0s linear 0s;
 
     // Chromium / Safari：同色阶的细滚动条，默认 Thumb 不带圆角和边框。
     // Firefox 走上面的标准属性，不识别此伪元素，互不干扰。
@@ -63,6 +63,9 @@ $tocSideBreakpoint: 78em;
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
+      transition:
+        opacity 0.3s ease,
+        visibility 0s linear 0.3s;
     }
   }
 }
@@ -185,18 +188,6 @@ blockquote {
 }
 
 // 目录：窄屏为上下细线之间的折叠块，宽屏为右侧无框边注。
-// 归档提示后紧跟目录时，提示底部的细线已足够分界，避免两条线并排。
-// 仅窄屏有效：宽屏边注本就无边框，这条复位会把它的标题顶上去。
-@media (max-width: $tocSideBreakpoint - 0.01em) {
-  .post-outdated + .contents {
-    border-top: 0;
-
-    > .contents-title {
-      padding-top: 0;
-    }
-  }
-}
-
 .contents {
   margin: 0 0 2.4em;
   border-top: 1px solid var(--color-contrast-low);
@@ -316,11 +307,6 @@ blockquote {
 .post-body :target {
   animation: target-flash 1.4s ease-out;
 }
-@media (prefers-reduced-motion: reduce) {
-  .post-body :target {
-    animation: none;
-  }
-}
 
 .table-container {
   margin: 2em 0;
@@ -398,7 +384,12 @@ pre {
   pre {
     margin: 0;
     padding: 1.1em 1.2em;
+    background-color: transparent;
     max-height: unset;
+  }
+  // 无语言标注的代码块不经 Chroma 包裹，仍需保留与 .lntable 一致的纵高上限。
+  > pre {
+    max-height: variables.$maxHeight;
   }
   // 语言标签：细线下的语言名，不是彩色徽标。
   &[data-lang]::before {
@@ -441,3 +432,7 @@ pre {
   display: none;
 }
 
+// 无语言标注块没有 [data-lang]::before 顶栏；启用复制按钮时留出顶距，避免按钮压住首行代码。
+:root.copy-enabled .code-block:not([data-lang]) > pre {
+  padding-top: 2.3em;
+}

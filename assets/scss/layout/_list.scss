@@ -8,13 +8,6 @@
   line-height: 1.3;
 }
 
-.list {
-  ul {
-    list-style: none;
-    padding: 0;
-  }
-}
-
 .year-group {
   display: grid;
   grid-template-columns: 5.5em minmax(0, 1fr);

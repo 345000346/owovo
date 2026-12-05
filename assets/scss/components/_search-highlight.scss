@@ -1,6 +1,8 @@
 // 搜索结果页内 ?hl= 高亮标记（Pagefind Highlight）。
+@use "../utils/functions";
+
 mark.search-highlight {
-  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  background: functions.alpha(var(--color-primary), 0.12);
   color: inherit;
   font-weight: 700;
   text-decoration: underline;

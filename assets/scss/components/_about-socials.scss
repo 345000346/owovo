@@ -101,7 +101,6 @@
 @mixin about-socials-dark {
   .post-body .about-social-showcase {
     border-color: rgba(255, 255, 255, 0.08);
-    background-color: var(--color-contrast-lower);
   }
 
   .post-body .about-social-card {
@@ -141,11 +140,6 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     @include about-socials-dark;
-  }
-}
-@media (max-width: variables.$breakpoint-md) {
-  .post-body .about-social-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

@@ -21,6 +21,10 @@ html.search-dialog-open {
   }
 
   .pagefind-ui {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
     --pagefind-ui-primary: var(--color-primary);
     --pagefind-ui-text: var(--color-contrast-high);
     --pagefind-ui-background: var(--color-bg);
@@ -28,6 +32,13 @@ html.search-dialog-open {
     --pagefind-ui-border-width: 1px;
     --pagefind-ui-border-radius: 0;
     --pagefind-ui-font: inherit;
+  }
+
+  .pagefind-ui .pagefind-ui__form {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
   }
 
   // 放大镜位置：Pagefind 用 .pagefind-ui__form.svelte-x:before（同权重），
@@ -39,6 +50,7 @@ html.search-dialog-open {
 
   // Pagefind UI 自带同权重边框样式，这里用更高优先级改回纸面输入行。
   .pagefind-ui .pagefind-ui__search-input {
+    flex: 0 0 auto;
     height: 3.4rem;
     padding-left: 2rem;
     border: 0;
@@ -54,8 +66,9 @@ html.search-dialog-open {
     }
   }
 
-  .pagefind-ui__drawer {
-    max-height: calc(100dvh - 14rem);
+  .pagefind-ui .pagefind-ui__drawer {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -87,6 +100,7 @@ html.search-dialog-open {
 .search-dialog-header,
 .search-dialog-footer {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   padding: 0.8rem 1rem;
 }
@@ -120,7 +134,9 @@ html.search-dialog-open {
 }
 
 .search-dialog-search {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
   min-height: 7rem;
   padding: 1rem;
   overflow: hidden;
@@ -158,10 +174,6 @@ html.search-dialog-open {
     margin: 0;
     border-width: 0;
     border-radius: 0;
-
-    .pagefind-ui__drawer {
-      max-height: calc(100dvh - 13rem);
-    }
   }
 
   .search-dialog-shell {
