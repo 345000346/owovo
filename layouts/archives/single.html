@@ -3,7 +3,7 @@
     <main class="main list" id="main">
         <div class="main-inner">
             <h1 class="list-title">{{ (partial "utils/title.html" (dict "$" . "title" .Title)).htmlTitle }}</h1>
-            {{ partial "utils/year-grouped-list.html" (dict "pages" (partial "utils/post-pages.html" .)) }}
+            {{ partial "utils/year-grouped-list.html" (dict "pages" (partialCached "utils/post-pages.html" . "post")) }}
         </div>
     </main>
 {{ end }}

@@ -1,12 +1,6 @@
-{{/* tags 词链接列表。dict: "$" terms class。 */}}
+{{/* tags 词链接列表。dict: "$" class。 */}}
 {{- $ := index . "$" -}}
-{{- $terms := .terms -}}
 {{- $class := .class -}}
-{{- range $term := $terms -}}
-    {{- $path := (urls.Parse ($term | urlize)).Path -}}
-    {{- with $.Site.GetPage (printf `/tags/%s` $path) -}}
-        <a href="{{- .RelPermalink -}}"{{ with $class }} class="{{ . }}"{{ end }}><span class="taxonomy-hash" aria-hidden="true">#</span>{{- .LinkTitle | default $path -}}</a>
-    {{- else -}}
-        <span{{ with $class }} class="{{ . }}"{{ end }}><span class="taxonomy-hash" aria-hidden="true">#</span>{{- $term -}}</span>
-    {{- end -}}
+{{- range $.GetTerms "tags" -}}
+    <a href="{{- .RelPermalink -}}"{{ with $class }} class="{{ . }}"{{ end }}><span class="taxonomy-hash" aria-hidden="true">#</span>{{- .LinkTitle | default .Data.Term -}}</a>
 {{- end -}}

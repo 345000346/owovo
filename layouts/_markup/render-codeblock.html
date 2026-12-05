@@ -1,8 +1,8 @@
 {{- /* 代码块外壳（复制按钮）；高亮默认见 config/_default/markup.yaml。 */ -}}
 {{- $lang := .Type | default "" -}}
 {{- $result := transform.HighlightCodeBlock . -}}
-{{- /* 复制按钮与行号不是正文，排除出 Pagefind 索引。 */ -}}
-{{- $code := replaceRE `<span class="lnt">` `<span class="lnt" data-pagefind-ignore>` (string $result.Wrapped) -}}
+{{- /* 复制按钮与行号列不是正文，排除出 Pagefind 索引（lineNumbersInTable: true 下首列 <td class="lntd"> 即整列行号）。 */ -}}
+{{- $code := replace (string $result.Wrapped) `<td class="lntd">` `<td class="lntd" data-pagefind-ignore>` 1 -}}
 <div class="code-block"{{ with $lang }} data-lang="{{ . }}"{{ end }}>
     {{ $code | safeHTML }}
     <button type="button" class="copy-button" data-pagefind-ignore>复制</button>

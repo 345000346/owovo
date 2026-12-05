@@ -1,4 +1,4 @@
-# 作者信息
+# 作者信息（avatar 兼作 JSON-LD / OG 默认图）
 author:
   avatar: "/images/avatar.webp"
   name: "LIGT"
@@ -9,9 +9,6 @@ themeColorDark: "#131612"
 
 # 用于 head meta、RSS 提要
 siteDescription: "分享一些日常、没事无聊的瞎想、一些常用的工具等"
-
-# 用于 JSON-LD / OG 默认图
-siteLogo: "/images/avatar.webp"
 
 # 用于页脚年份显示
 siteCreatedTime: "2019-08-22T00:00:00+08:00"

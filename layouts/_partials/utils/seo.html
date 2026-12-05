@@ -16,7 +16,8 @@
 {{- end -}}
 
 {{- /* OG/Twitter 图优先级：页级 images → 文章 bundle 内的图片（.Resources 按文件名排序，取其首张，
-       不保证是正文出现的第一张）→ 站点 logo 兜底（头像）。 */ -}}
+       不保证是正文出现的第一张）→ author.avatar 兜底。 */ -}}
+{{- $siteLogo := $.Site.Params.siteLogo | default $.Site.Params.author.avatar -}}
 {{- $images := slice -}}
 {{- $hasContentImage := false -}}
 {{- if $.Params.images -}}
@@ -37,7 +38,7 @@
     {{- end -}}
 {{- end -}}
 {{- if not $images -}}
-    {{- with $.Site.Params.siteLogo -}}
+    {{- with $siteLogo -}}
         {{- $images = slice (. | absURL) -}}
     {{- end -}}
 {{- end -}}
@@ -58,7 +59,7 @@
 {{- $hasPerson := or $author.name $author.avatar -}}
 
 {{- $publisher := dict "@type" "Organization" "name" $.Site.Title "url" $baseURL -}}
-{{- with $.Site.Params.siteLogo -}}
+{{- with $siteLogo -}}
     {{- $publisher = merge $publisher (dict "logo" (dict "@type" "ImageObject" "url" (. | absURL))) -}}
 {{- end -}}
 
