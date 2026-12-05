@@ -67,6 +67,10 @@ import { love } from "./data.js";
 
   /** 日历年差 + 自上次周年日起的整天数（与「满 x 年 y 天」口语一致）。 */
   function diffCalendar(from, to) {
+    if (to <= from) {
+      return { years: 0, days: 0, hours: 0, minutes: 0, seconds: 0 };
+    }
+
     const fromWall = toTargetWallTime(from);
     const toWall = toTargetWallTime(to);
     let years = toWall.getUTCFullYear() - fromWall.getUTCFullYear();
@@ -167,14 +171,11 @@ import { love } from "./data.js";
     });
 
     lastTimerValues = next;
-    timerRoot.setAttribute(
-      "aria-label",
-      `${parts.years} 年 ${parts.days} 天 ${parts.hours} 小时 ${parts.minutes} 分钟 ${parts.seconds} 秒`,
-    );
   }
 
   function setupTimer() {
     if (!timerRoot || !isValidDate(startDate)) return;
+    updateTimer();
     startTimer();
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) stopTimer();
@@ -183,7 +184,13 @@ import { love } from "./data.js";
   }
 
   function startTimer() {
-    if (!timerRoot || !isValidDate(startDate) || timerIntervalId) return;
+    if (
+      !timerRoot ||
+      !isValidDate(startDate) ||
+      timerIntervalId ||
+      document.hidden
+    )
+      return;
     updateTimer();
     timerIntervalId = window.setInterval(updateTimer, 1000);
   }
@@ -200,6 +207,7 @@ import { love } from "./data.js";
       return;
 
     const fragment = document.createDocumentFragment();
+    const usedIds = new Set();
     let lastYear = null;
 
     love.chronicle.events.forEach((event) => {
@@ -222,7 +230,15 @@ import { love } from "./data.js";
       item.className = "timeline-item";
       if (tone === "major") item.classList.add("timeline-item--major");
       if (tone === "quiet") item.classList.add("timeline-item--quiet");
-      item.id = `e-${event.date}`;
+      const baseId = `e-${event.date}`;
+      let itemId = baseId;
+      let suffix = 2;
+      while (usedIds.has(itemId)) {
+        itemId = `${baseId}-${suffix}`;
+        suffix += 1;
+      }
+      usedIds.add(itemId);
+      item.id = itemId;
 
       const meta = document.createElement("div");
       meta.className = "timeline-meta";
