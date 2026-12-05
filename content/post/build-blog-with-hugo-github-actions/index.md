@@ -61,17 +61,7 @@ baseURL: "https://owovo.xyz"
 }
 ```
 
-> **提示：** 如果你使用了 `Dart Sass` 等需要特殊运行环境的工具，Hugo 在构建时可能找不到正确的 `sass` 二进制文件。这种情况下可以写一个简单的 Node.js 封装脚本，在调用 `hugo` 前把本地工具目录注入 `PATH`，然后在 `package.json` 中通过封装脚本来执行构建：
->
-> ```json
-> {
->   "scripts": {
->     "build:site": "node ./scripts/run-hugo.mjs --gc --minify"
->   }
-> }
-> ```
->
-> 这样无论是本地开发还是 CI 环境，Hugo 调用的都是同一套工具链，不会出现环境不一致的问题。
+> **提示：** 如果你使用了 `Dart Sass`（Hugo 的 `css.Sass` + `transpiler: dartsass`），只要把 `sass-embedded` 装进 `devDependencies`，通过 `npm run` 执行 `hugo` 时 `node_modules/.bin` 会自动进入 `PATH`，本地开发和 CI 都能直接找到同一套 `sass` 工具链，不再需要额外的封装脚本。
 
 核心思路很简单：把你本地发布时真正要跑的命令，整理成仓库里的脚本，后面工作流直接调用它。
 
@@ -100,7 +90,7 @@ permissions:
 
 concurrency:
   group: pages-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -195,7 +185,7 @@ jobs:
 
 **2. 并发隔离**
 
-`concurrency.group` 按 PR 编号或 git ref 区分，避免 PR 构建与 `main` 部署互相取消。同一 ref 上的连续推送仍会取消进行中的旧 run。
+`concurrency.group` 按 PR 编号或 git ref 区分，避免 PR 构建与 `main` 部署互相取消。PR 设为 `cancel-in-progress: true` 及时取消过时构建；`main` 设为 `false` 排队执行，避免把正在进行的 Pages 部署半途掐断。
 
 **3. Hugo / Node 版本集中管理**
 
