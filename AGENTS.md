@@ -82,7 +82,7 @@ LICENSE.md                # 主站代码 MIT；内容与第三方资产例外
   - **Concat 作用域**：三文件拼成**同一个** `type="module"`，顶层 `const` / `function` **共用作用域**。标识符必须在三文件间**全局唯一**（禁止两个文件都导出顶层 `init` / 同名 helper）。实现尽量收进各自 `init…()` 内部。
   - **独立模块**（各一请求）：`search-dialog.js`（全站）；`article.js`（文章页，以及 `toc: true` 的普通页）；`search-highlight.js`（仅 `?hl=`，由 loader 注入）。
   - FOUC 内联脚本在 `layouts/_partials/head.html`，与 `theme.js` 契约必须同步（见 `theme.js` 文件头）；同时给 `<html>` 标记 `.js`，移动导航只在该标记存在时折叠。
-  - SEO：`_partials/utils/seo.html`（author meta + OG + Twitter + JSON-LD）；OG/Twitter 图优先级：页级 `images` → 文章 bundle 内按文件名排序的首张图（不保证是正文第一张）→ `siteLogo` 兜底（头像）。
+  - SEO：`_partials/utils/seo.html`（author meta + OG + Twitter + JSON-LD）；OG/Twitter 图优先级：页级 `images` → 文章 bundle 内按文件名排序的首张图（不保证是正文第一张）→ `author.avatar` 兜底（头像；支持可选 `siteLogo` 覆盖）。
   - taxonomy **仅** `tags`。
 - **字体**：`@fontsource-variable/noto-serif-sc` + `@fontsource/source-code-pro` 自托管；`sync-fonts` 拷贝官方 index **全部分片**（不做站点用字扫描）。`data/font_preload.json` = latin + 固定 CJK 白名单（缺文件则跳过）；其余 CJK 靠 `unicode-range`。写入 `static/fonts` 走「旧目录 → `.fonts-backup`、暂存目录 → 上位、删备份」三步，任一步失败自动回滚，不会出现旧字体已删、新字体未就位的空窗。调试：`npm run sync:fonts:stats`。
 - **搜索**：构建后 `pagefind --site public`；UI 为全站 Dialog + Default UI，但索引范围仅为文章；文章正文使用 `data-pagefind-body`，其它 Hugo 页面在 `<body>` 使用 `data-pagefind-ignore`；**无**独立 `/search/` 页。Default UI 虽是 legacy，仍刻意保留：Component UI（`pagefind-component-ui.js`）把结果渲染成带边框与 12px 内边距的卡片、对话框自带 12px 圆角与重阴影，且这些结构值写死在上游样式里（变量只覆盖颜色/字体/尺寸），要改回纸面细线名单只能用 `!important` 或多个 ID 叠特异性对抗其 `:is(*, #\#)` 提权；升级 Pagefind 时先确认上游是否提供平铺结果布局，再考虑迁移。Default UI 自身不做结果间键盘导航（只处理 Enter/Escape），面板底部的 ↑/↓ 由 `search-dialog.js` 补上。
@@ -145,7 +145,6 @@ tags: ["..."]
 draft: true           # 仅脚手架新建时；发布前删除
 # toc: false          # 默认开启 TOC：勿写 toc: true；仅关闭时写 false
 # source / author     # 仅转载
-# outdated / outdatedNote
 ```
 
 - 必填：`title` `date` `description` `tags`
@@ -176,7 +175,7 @@ draft: true           # 仅脚手架新建时；发布前删除
 - 404：只 `define "main"`，共用 `baseof`（有搜索 Dialog；无 `?hl=` loader）
 - 高亮 loader：`_partials/components/search-highlight-loader.html`；仅文章页在 head 调用
 - 菜单搜索：`identifier: search`、`url: "#search"`、`data-search-trigger`；支持 `/#search` 与 hashchange
-- 日期格式两处：`listDateFormat`（归档/term 右列）、`postMetaDateFormat`（文章元信息与首页行条目左栏共用）；首页日期列按本页最长的日期取宽（`.home-list` 网格 + subgrid），改格式不会错位
+- 日期格式两处：`listDateFormat`（归档/term 右列）、`postMetaDateFormat`（文章元信息、首页行条目左栏与 404 最近文章共用）；首页日期列按本页最长的日期取宽（`.home-list` 网格 + subgrid），改格式不会错位
 - 不要新增 `/search/` 页或 `categories` taxonomy
 
 ## 文章操作
@@ -186,7 +185,7 @@ draft: true           # 仅脚手架新建时；发布前删除
 - 日期只使用 front matter 的 `date`；不使用 `lastmod`、`.Lastmod` 或自动生成的修改日期（HTML 侧由 smoke 断言；例外：`sitemap.xml` 由 Hugo 默认模板输出 `<lastmod>`，值即 `date`，为爬虫调度保留，勿当修改日期回流处理）
 - 只用 `tags`
 - TOC 默认开；关闭写 `toc: false`
-- 转载：`source`（可选 `author`）；过时：`outdated` + 建议 `outdatedNote`
+- 转载：`source`（可选 `author`）
 - 关于页：`type: page` + `toc: true`（无专壳，走通用单页）
 - 图片放文章目录内引用（Hugo 可出响应式 WebP）
 - 深色模式不压暗截图：在独立图片下一行写 `{data-no-dark-filter=true}`（需独占一行；`markup.yaml` 已开启 block attributes）
@@ -204,7 +203,7 @@ npm run build
 
 浏览器 E2E 测试用 `npm run test:e2e`（前置 `npm run build`）。测试脚本自带静态服务器服务 `public/`，用 Playwright 标准供给机制解析浏览器：默认 `channel: msedge`（系统安装，无需下载）；`E2E_BROWSER=chromium|firefox|webkit` 切到 Playwright 托管引擎，须先 `npx playwright install chromium|firefox|webkit`（`npm ci` 不下载二进制）。另有 `HEADED=1` 显示窗口、`E2E_PUBLIC_DIR` 指定目录、`E2E_BASE_URL` 复用已运行站点（有无尾斜杠均可）。覆盖首页加载/主题切换与持久化/搜索 Dialog 与 Pagefind 结果/Ctrl+K 快捷打开/?hl= 高亮/文章 TOC 与页面导航/阅读进度与回顶/移动端导航。Playwright 仅作开发依赖，CI 默认 `build + smoke`，不跑 E2E。
 
-`smoke` 会按 HTML 路径检查文章与非文章的 Pagefind 标记、`/post/` 根不存在以及修改日期元数据不回流，文章抽样另断言 `og:image` 为绝对地址且指向图片；校验资源 `integrity` + `crossorigin="anonymous"`、RSS 条数为 min(20, 文章数) 且全部指向文章、跨文件契约数字（导航断点 `--max-width`、TOC 折叠断点 78em、过渡时长 `$duration` 0.35s、导航关闭兜底 600ms ≥ 该时长），并断言 `html` 保留滚动条竖槽（`scrollbar-gutter: stable`：短于一屏的页面否则会让整站横向跳动）并全站扫描产物无 `ZgotmplZ`（链接协议被过滤的标志；正文确需讨论该字样时请改写措辞避开全文匹配）；不要将文章数量或 Pagefind 页数写死。
+`smoke` 会按 HTML 路径检查文章与非文章的 Pagefind 标记、`/post/` 根不存在以及修改日期元数据不回流，对全部文章校验 JSON-LD、外链 `rel=noopener` 与 `og:image`（绝对地址且指向图片，至少一篇命中 bundle 图），并在文章抽样校验 RSS 发现链接；校验资源 `integrity` + `crossorigin="anonymous"`、RSS 条数为 min(20, 文章数) 且全部指向文章、跨文件契约数字（导航断点 `--max-width`、TOC 折叠断点 78em、过渡时长 `$duration` 0.35s、导航关闭兜底 600ms ≥ 该时长），并断言 `html` 保留滚动条竖槽（`scrollbar-gutter: stable`：短于一屏的页面否则会让整站横向跳动）并全站扫描产物无 `ZgotmplZ`（链接协议被过滤的标志；正文确需讨论该字样时请改写措辞避开全文匹配）；不要将文章数量或 Pagefind 页数写死。
 
 模板改动建议：
 
