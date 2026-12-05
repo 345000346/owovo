@@ -16,7 +16,7 @@ function isRendered(element) {
 function initSearchDialog() {
   const dialog = document.getElementById("search-dialog");
   const config = document.getElementById("search-dialog-config");
-  const searchLink = document.querySelector("[data-search-trigger]");
+  const searchTriggers = document.querySelectorAll("[data-search-trigger]");
 
   if (
     !dialog ||
@@ -172,7 +172,11 @@ function initSearchDialog() {
     const input = dialog.querySelector(".pagefind-ui__search-input");
     const current = links.indexOf(document.activeElement);
     if (current === -1) {
-      links[step > 0 ? 0 : links.length - 1].focus();
+      // 焦点还在输入框时按 ↑ 留给输入框自身移动光标，只有 ↓ 进入结果列表首项。
+      if (step < 0) {
+        return false;
+      }
+      links[0].focus();
       return true;
     }
     if (step < 0 && current === 0) {
@@ -222,6 +226,7 @@ function initSearchDialog() {
         // 允许临时网络失败后再次打开时重新加载 Pagefind。
         uiPromise = null;
         document.querySelector("script[data-search-dialog-pagefind]")?.remove();
+        document.querySelector("link[data-search-dialog-pagefind]")?.remove();
         console.error(error);
         if (searchContainer) {
           searchContainer.textContent =
@@ -230,9 +235,9 @@ function initSearchDialog() {
       });
   }
 
-  // 菜单项缺失只影响这一处点击绑定；Ctrl/Cmd+K、/ 与 #search 仍可用。
-  if (searchLink) {
-    searchLink.addEventListener("click", (event) => {
+  // 触发器缺失只影响点击绑定；Ctrl/Cmd+K、/ 与 #search 仍可用。
+  searchTriggers.forEach((trigger) => {
+    trigger.addEventListener("click", (event) => {
       if (
         event.button !== 0 ||
         event.ctrlKey ||
@@ -245,7 +250,7 @@ function initSearchDialog() {
       event.preventDefault();
       openDialog();
     });
-  }
+  });
 
   if (closeButton) {
     closeButton.addEventListener("click", () => {
@@ -311,7 +316,9 @@ function initSearchDialog() {
       target instanceof HTMLElement &&
       (target.matches("input, textarea, select") || target.isContentEditable);
     const openShortcut =
-      (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      event.key.toLowerCase() === "k";
     const slashShortcut =
       event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey;
 

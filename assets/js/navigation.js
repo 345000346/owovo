@@ -3,7 +3,7 @@
 // 契约：.nav-toggle / .header / .nav-curtain / .nav；
 // --max-width 与 _responsive.scss $maxWidth 同步；关闭兜底 ≥ $duration（0.35s）；
 // 监听 site:close-navigation（搜索打开时关菜单）。
-// 背景遮蔽只写 inert + aria-hidden（3 处固定元素）：inert 自 2022 起已包含
+// 背景遮蔽只写 inert + aria-hidden（4 处固定元素）：inert 自 2022 起已包含
 // 移出 Tab 序与 AT 可达性语义，不再逐元素记账 tabindex。
 // Concat：与 theme.js / scroll-ui.js 同 module，顶层仅常量 + initNavigation。
 
@@ -125,7 +125,9 @@ function initNavigation() {
   function setBackgroundInert(inert) {
     // inert 已隐含移出 Tab 序与可聚焦性；aria-hidden 是旧 AT 的兜底。
     // 键盘对不支持 inert 的旧浏览器的兜底由幕布（tabindex 0，点击即关）承接。
-    const background = document.querySelectorAll("main, footer, #back-to-top");
+    const background = document.querySelectorAll(
+      ".skip-link, main, footer, #back-to-top",
+    );
     background.forEach((element) => {
       element.inert = inert;
       if (inert) {
@@ -209,8 +211,7 @@ function initNavigation() {
       navToggle.focus({ preventScroll: true });
       restoreFocusOnClose = false;
     }
-    // 收起回流可能微移滚动，再钉一次。
-    window.scrollTo(0, lockedScrollY);
+    // setScrollLock(false) 已同步还原位置；下一帧再钉一次防止收起回流微移滚动。
     requestAnimationFrame(() => {
       window.scrollTo(0, lockedScrollY);
     });

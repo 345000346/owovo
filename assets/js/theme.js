@@ -21,6 +21,7 @@ function initTheme() {
   let transientPreference = null;
   let mediaQuery = null;
   let reducedMotionQuery = null;
+  let transitionId = 0;
   try {
     if (typeof window.matchMedia === "function") {
       mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -163,15 +164,17 @@ function initTheme() {
       }
       writeThemeState(normalized, theme);
     };
+    const themeChanged = root.getAttribute("data-theme") !== theme;
     if (
       force &&
+      themeChanged &&
       typeof document.startViewTransition === "function" &&
       !prefersReducedMotion()
     ) {
       let transition;
       try {
         transition = document.startViewTransition(() => {
-          document.documentElement.classList.add("theme-transitioning");
+          root.classList.add("theme-transitioning");
           apply();
         });
       } catch {
@@ -179,13 +182,14 @@ function initTheme() {
         apply();
         return;
       }
-      transition?.finished
-        ?.then(() =>
-          document.documentElement.classList.remove("theme-transitioning"),
-        )
-        .catch(() =>
-          document.documentElement.classList.remove("theme-transitioning"),
-        );
+      const currentTransitionId = ++transitionId;
+      const cleanup = () => {
+        // 仅清理当前最新过渡，避免被跳过的前一次过渡 settle 时提前摘掉类名。
+        if (currentTransitionId === transitionId) {
+          root.classList.remove("theme-transitioning");
+        }
+      };
+      transition?.finished?.then(cleanup, cleanup);
       return;
     }
     apply();

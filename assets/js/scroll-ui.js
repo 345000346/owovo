@@ -25,8 +25,6 @@ function initScrollUi() {
     );
   }
 
-  updateHeaderHeight();
-
   // 进度分母缓存：每帧读 scrollHeight 会强制同步布局。字体、图片、展开折叠都会改变
   // 文档高度，用 ResizeObserver（.container 尺寸）与 load/resize 重算。
   let progressRange = 0;
