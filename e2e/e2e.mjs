@@ -93,6 +93,37 @@ async function findSamplePost() {
   throw new Error("public/post 下没有带 TOC 且可用于搜索测试的文章");
 }
 
+/** 复用已运行站点时，从 /archives/ 发现一篇带 TOC 的文章，不再依赖本地 public/。 */
+async function findSamplePostRemote(baseURL) {
+  const res = await fetch(new URL("archives/", baseURL));
+  if (!res.ok) {
+    throw new Error(`无法从 ${new URL("archives/", baseURL).href} 读取归档页（HTTP ${res.status}）`);
+  }
+  const archivesHtml = await res.text();
+  const slugs = [
+    ...new Set(
+      [...archivesHtml.matchAll(/href=(?:"|')?\/post\/([^/"'#?\s]+)\//g)].map(
+        (match) => match[1],
+      ),
+    ),
+  ].sort();
+  for (const slug of slugs) {
+    const postRes = await fetch(new URL(`post/${slug}/`, baseURL));
+    if (!postRes.ok) {
+      continue;
+    }
+    const html = await postRes.text();
+    if (!/class="?toc"?/.test(html)) {
+      continue;
+    }
+    const title = html.match(/<title>([^<|]+)\s*\|/)?.[1]?.trim();
+    if (title && title.length >= 2) {
+      return { slug, title, url: `/post/${slug}/` };
+    }
+  }
+  throw new Error(`${baseURL.href} 下没有带 TOC 且可用于搜索测试的文章`);
+}
+
 async function launchBrowser() {
   const name = (process.env.E2E_BROWSER || "msedge").toLowerCase();
   const options = { headless: !process.env.HEADED };
@@ -121,23 +152,28 @@ async function test(name, fn) {
 }
 
 async function main() {
-  try {
-    await stat(join(publicDir, "index.html"));
-    await stat(join(publicDir, "pagefind", "pagefind.js"));
-  } catch {
-    console.error(`E2E: ${publicDir} 未就绪，请先运行 npm run build`);
-    process.exit(1);
+  const remoteBase = process.env.E2E_BASE_URL;
+  if (!remoteBase) {
+    try {
+      await stat(join(publicDir, "index.html"));
+      await stat(join(publicDir, "pagefind", "pagefind.js"));
+    } catch {
+      console.error(`E2E: ${publicDir} 未就绪，请先运行 npm run build`);
+      process.exit(1);
+    }
   }
-  const sample = await findSamplePost();
 
-  const server = process.env.E2E_BASE_URL ? null : await startServer();
-  const baseInput = process.env.E2E_BASE_URL || `http://127.0.0.1:${server.address().port}`;
+  const server = remoteBase ? null : await startServer();
+  const baseInput = remoteBase || `http://127.0.0.1:${server.address().port}`;
   // URL 是层级结构，不是字符串：以带尾斜杠的 base 解析相对路径，
   // 保证 E2E_BASE_URL 有无尾斜杠、path 有无前导斜杠都得到唯一正确结果。
   const baseURL = new URL(`${baseInput.replace(/\/+$/, "")}/`);
   const url = (path) => new URL(path.replace(/^\/+/, ""), baseURL).href;
   let browser;
   try {
+    const sample = remoteBase
+      ? await findSamplePostRemote(baseURL)
+      : await findSamplePost();
     browser = await launchBrowser();
     console.log(`E2E: ${baseURL.href} (${sample.url})`);
 
@@ -292,19 +328,15 @@ async function main() {
       const page = await browser.newPage({ viewport: { width: 1200, height: 700 } });
       await page.goto(url(sample.url), { waitUntil: "networkidle" });
       const progress = page.locator("#reading-progress");
-      if (!(await progress.count())) {
-        await page.close();
-        return;
-      }
+      assert.equal(await progress.count(), 1);
+      const backToTop = page.locator("#back-to-top");
+      assert.equal(await backToTop.count(), 1);
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await page.waitForFunction(() => {
         const el = document.getElementById("reading-progress");
         return el instanceof HTMLProgressElement && el.value > 0;
       });
-      const backToTop = page.locator("#back-to-top");
-      if (await backToTop.count()) {
-        await page.waitForFunction(() => document.getElementById("back-to-top").classList.contains("show"));
-      }
+      await page.waitForFunction(() => document.getElementById("back-to-top").classList.contains("show"));
       await page.close();
     });
 

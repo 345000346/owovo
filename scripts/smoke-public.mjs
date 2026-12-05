@@ -442,8 +442,15 @@ async function main() {
       /<h1(?:\s[^>]*)?>标签：/.test(html),
       `${rel} must contain a Chinese tag h1`,
     );
+    const tagDescription = getTagAttribute(
+      html,
+      /<meta\b[^>]*\bname=(?:"description"|'description'|description(?=[\s/>]))[^>]*>/i,
+      "content",
+    );
     assert(
-      html.includes("标签下的文章，共") && !html.includes('name=description content="分享一些日常'),
+      Boolean(tagDescription) &&
+        tagDescription.includes("标签下的文章，共") &&
+        !tagDescription.includes("分享一些日常"),
       `${rel} must use a term-specific description`,
     );
   }
@@ -485,6 +492,7 @@ async function main() {
     file.endsWith(".html"),
   );
   let articleHtmlCount = 0;
+  let bundleOgImageCount = 0;
   for (const file of htmlFiles) {
     const rel = relative(publicDir, file).replaceAll("\\", "/");
     const html = await readFile(file, "utf8");
@@ -519,6 +527,36 @@ async function main() {
         canonical === `${siteHost}/${rel.replace(/index\.html$/, "")}`,
         `${rel} canonical must match its bundle directory`,
       );
+      assertJsonLdSafe(html, rel);
+      // og:image 三级兜底（页级 images / 文章 bundle 首图 / author.avatar）必须至少落一级，
+      // 且落下的值必须是本博客可访问的绝对图片 URL（audit 曾出现 markdown 路径混入）。
+      const ogImageUrl = getTagAttribute(
+        html,
+        /<meta\b[^>]*\bproperty=(?:"og:image"|'og:image'|og:image(?=[\s/>]))[^>]*>/i,
+        "content",
+      );
+      assert(ogImageUrl, `post page missing og:image: ${rel}`);
+      if (ogImageUrl) {
+        assert(
+          /^https?:\/\//.test(ogImageUrl),
+          `og:image must be an absolute URL: ${rel} -> ${ogImageUrl}`,
+        );
+        assert(
+          /\.(?:avif|gif|jpe?g|png|svg|webp)(?:[?#]|$)/i.test(ogImageUrl),
+          `og:image must point at an image file: ${rel} -> ${ogImageUrl}`,
+        );
+        if (ogImageUrl.startsWith(`${siteHost}/${rel.replace(/index\.html$/, "")}`)) {
+          bundleOgImageCount += 1;
+        }
+      }
+      // 外链 render hook：每个 target=_blank 的锚都必须带 rel=noopener。
+      const blankLinks = html.match(/<a\b[^>]*target="?_blank"?[^>]*>/gi) || [];
+      for (const tag of blankLinks) {
+        assert(
+          /rel="?[^"]*noopener/i.test(tag),
+          `external link with target=_blank must carry rel=noopener: ${rel} -> ${tag.slice(0, 120)}`,
+        );
+      }
       continue;
     }
     assert(
@@ -533,43 +571,17 @@ async function main() {
     }
   }
   assert(articleHtmlCount > 0, "no article HTML found for Pagefind scope check");
+  assert(
+    bundleOgImageCount > 0,
+    "at least one post with bundle images must resolve og:image to its own bundle image",
+  );
 
-  // 文章抽样（JSON-LD / pagefind-body / 外链 rel / 搜索与 hl）
+  // 文章抽样（搜索 Dialog / ?hl= / 全站 RSS 发现 / TOC 断点回退）
   const postRel = await findSamplePostHtml();
   if (!postRel) {
     failures.push("no post/*/index.html found to spot-check");
   } else {
     const postHtml = await readPublic(postRel);
-    assertJsonLdSafe(postHtml, postRel);
-    assert(
-      postHtml.includes("data-pagefind-body"),
-      `post page missing data-pagefind-body: ${postRel}`,
-    );
-    // og:image 三级兜底（页级 images / 文章 bundle 首图 / siteLogo）必须至少落一级，
-    // 且落下的值必须是本博客可访问的绝对图片 URL（audit 曾出现 markdown 路径混入）。
-    const ogImage = postHtml.match(
-      /property="?og:image"?[^>]*?content="?([^"\s>]+)/i,
-    );
-    assert(ogImage, `post page missing og:image: ${postRel}`);
-    if (ogImage) {
-      const ogImageUrl = ogImage[1];
-      assert(
-        /^https?:\/\//.test(ogImageUrl),
-        `og:image must be an absolute URL: ${postRel} -> ${ogImageUrl}`,
-      );
-      assert(
-        /\.(?:avif|gif|jpe?g|png|svg|webp)(?:[?#]|$)/i.test(ogImageUrl),
-        `og:image must point at an image file: ${postRel} -> ${ogImageUrl}`,
-      );
-    }
-    // 外链 render hook：每个 target=_blank 的锚都必须带 rel=noopener。
-    const blankLinks = postHtml.match(/<a\b[^>]*target="?_blank"?[^>]*>/gi) || [];
-    for (const tag of blankLinks) {
-      assert(
-        /rel="?[^"]*noopener/i.test(tag),
-        `external link with target=_blank must carry rel=noopener: ${postRel} -> ${tag.slice(0, 120)}`,
-      );
-    }
     assert(
       /id="?search-dialog"?/.test(postHtml),
       `post page missing search dialog: ${postRel}`,
@@ -577,6 +589,12 @@ async function main() {
     assert(
       /id="?search-highlight-config"?/.test(postHtml),
       `post page missing search-highlight-config (hl= loader): ${postRel}`,
+    );
+    assert(
+      /<link\b[^>]*\btype=(?:"application\/rss\+xml"|'application\/rss\+xml'|application\/rss\+xml(?=[\s/>]))[^>]*>/i.test(
+        postHtml,
+      ),
+      `post page missing RSS alternate link: ${postRel}`,
     );
     // TOC 内联脚本自带断点回退，须与 SCSS token / article.js 同值（只查真正输出目录的文章）。
     const tocPost = await findPostHtmlWithToc();

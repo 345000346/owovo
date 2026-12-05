@@ -45,6 +45,8 @@ const manifestPath = resolve(root, ".fonts-manifest.json");
 
 const FACE_BLOCK = /(?:\/\*[\s\S]*?\*\/\s*)?@font-face\s*\{[^}]*\}/g;
 const LATIN_FILE = /-latin-wght-normal\.woff2$/;
+const CJK_FILE = /^noto-serif-sc-\d+-wght-normal\.woff2$/;
+const IO_CONCURRENCY = 16;
 // 关键路径 CJK 分片（无内容扫描）。119 为首页 LCP 主力切片，117/118/116 覆盖
 // 首屏导航与标题用字（缺 116 时标题局部字形晚到）；仅在 Fontsource 改名子集时更新。
 const PRELOAD_CJK_FILES = [
@@ -87,11 +89,35 @@ async function readPackageVersions() {
 }
 
 /**
+ * 有限并发执行异步映射，避免大量文件串行 I/O 或同时打开过多句柄。
+ * @template T, R
+ * @param {T[]} items
+ * @param {number} limit
+ * @param {(item: T) => Promise<R>} worker
+ * @returns {Promise<R[]>}
+ */
+async function mapConcurrent(items, limit, worker) {
+  /** @type {R[]} */
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  async function run() {
+    while (nextIndex < items.length) {
+      const current = nextIndex;
+      nextIndex += 1;
+      results[current] = await worker(items[current]);
+    }
+  }
+  const count = Math.min(limit, items.length);
+  await Promise.all(Array.from({ length: count }, () => run()));
+  return results;
+}
+
+/**
  * 以 Fontsource CSS 为真源：取出全部 @font-face，收集 woff2 基名。
  * @param {string} vendorCss
  */
 function collectNotoFaces(vendorCss) {
-  /** @type {{ block: string, file: string, isLatin: boolean }[]} */
+  /** @type {{ block: string, file: string, isLatin: boolean, isCjk: boolean }[]} */
   const faces = [];
 
   for (const match of vendorCss.matchAll(FACE_BLOCK)) {
@@ -105,6 +131,7 @@ function collectNotoFaces(vendorCss) {
       block,
       file,
       isLatin: LATIN_FILE.test(file),
+      isCjk: CJK_FILE.test(file),
     });
   }
 
@@ -183,23 +210,30 @@ async function stageFonts(stagingDirectory, faces) {
   await rm(stagingDirectory, { force: true, recursive: true });
   await mkdir(stagingDirectory, { recursive: true });
 
+  const entries = [
+    ...faces.map(({ file: name }) => ({
+      name,
+      source: resolve(notoFilesDirectory, name),
+    })),
+    ...SOURCE_CODE_FILES.map((name) => ({
+      name,
+      source: resolve(sourceCodeSource, name),
+    })),
+  ];
+
+  const copied = await mapConcurrent(entries, IO_CONCURRENCY, async (entry) => {
+    const [, info] = await Promise.all([
+      cp(entry.source, resolve(stagingDirectory, entry.name)),
+      stat(entry.source),
+    ]);
+    return { name: entry.name, size: info.size };
+  });
+
   /** @type {Map<string, number>} */
   const fileSizes = new Map();
   let copiedBytes = 0;
-
-  for (const { file: name } of faces) {
-    const source = resolve(notoFilesDirectory, name);
-    await cp(source, resolve(stagingDirectory, name));
-    const size = (await stat(source)).size;
+  for (const { name, size } of copied) {
     fileSizes.set(name, size);
-    copiedBytes += size;
-  }
-
-  for (const file of SOURCE_CODE_FILES) {
-    const source = resolve(sourceCodeSource, file);
-    await cp(source, resolve(stagingDirectory, file));
-    const size = (await stat(source)).size;
-    fileSizes.set(file, size);
     copiedBytes += size;
   }
 
@@ -247,19 +281,42 @@ async function matchManifest(manifest, expected) {
     return null;
   }
 
-  /** @type {Map<string, number>} */
-  const fontSizes = new Map();
-  for (const entry of expected.files) {
-    try {
-      const actual = await stat(resolve(fontDirectory, entry.name));
-      const source = await stat(entry.source);
-      if (actual.size !== source.size) {
+  let diskEntries;
+  try {
+    diskEntries = await readdir(fontDirectory);
+  } catch {
+    return null;
+  }
+  if (diskEntries.length !== expected.files.length) {
+    return null;
+  }
+
+  const checked = await mapConcurrent(
+    expected.files,
+    IO_CONCURRENCY,
+    async (entry) => {
+      try {
+        const [actual, source] = await Promise.all([
+          stat(resolve(fontDirectory, entry.name)),
+          stat(entry.source),
+        ]);
+        if (!actual.isFile() || actual.size !== source.size) {
+          return null;
+        }
+        return { name: entry.name, size: actual.size };
+      } catch {
         return null;
       }
-      fontSizes.set(entry.name, actual.size);
-    } catch {
+    },
+  );
+
+  /** @type {Map<string, number>} */
+  const fontSizes = new Map();
+  for (const item of checked) {
+    if (!item) {
       return null;
     }
+    fontSizes.set(item.name, item.size);
   }
 
   return fontSizes;
@@ -322,9 +379,7 @@ async function main() {
       const files = [...fontSizes].map(([name, size]) => ({ name, size }));
       printStats(
         files.length,
-        files.filter(
-          (f) => f.name.includes("noto-") && !f.name.includes("-latin-"),
-        ),
+        files.filter((f) => CJK_FILE.test(f.name)),
       );
     }
     return;
@@ -378,9 +433,10 @@ async function main() {
   const mb = (copiedBytes / 1024 / 1024).toFixed(2);
   const preloadMb = (preloadBytes / 1024 / 1024).toFixed(2);
   const latinCount = faces.filter((f) => f.isLatin).length;
-  const cjkCount = faces.length - latinCount;
+  const cjkCount = faces.filter((f) => f.isCjk).length;
+  const otherCount = faces.length - latinCount - cjkCount;
   console.log(
-    `sync-fonts: ${faces.length} Noto faces (latin=${latinCount}, cjk=${cjkCount}) + ${SOURCE_CODE_FILES.length} Source Code Pro (${mb} MB)`,
+    `sync-fonts: ${faces.length} Noto faces (latin=${latinCount}, cjk=${cjkCount}, other=${otherCount}) + ${SOURCE_CODE_FILES.length} Source Code Pro (${mb} MB)`,
   );
   console.log(
     `sync-fonts: preload ${preloadFiles.length} file(s) (${preloadMb} MB): ${preloadFiles.join(", ")}`,
@@ -391,7 +447,7 @@ async function main() {
     printStats(
       onDisk.length,
       faces
-        .filter((f) => !f.isLatin)
+        .filter((f) => f.isCjk)
         .map((f) => ({ name: f.file, size: fileSizes.get(f.file) || 0 })),
     );
   }
