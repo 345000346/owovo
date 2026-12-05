@@ -2,14 +2,14 @@
 
 /* 两个子集按 love.html + love.js + data.js 的现用文案生成（含 ASCII 与常用标点）。
    Noto 覆盖全部正文汉字；Cormorant 只含数字与标点，汉字回退 Noto。
-   改文案后需重新生成，否则缺字回退系统字体。 */
+   改文案后需重新生成，否则缺字回退系统字体；更新版本号时须与 love.html 的 preload 保持一致。 */
 
 @font-face {
   font-family: "Noto Serif SC";
   font-style: normal;
   font-weight: 200 900;
   font-display: swap;
-  src: url("/love/fonts/noto-serif-sc-subset.woff2") format("woff2");
+  src: url("/love/fonts/noto-serif-sc-subset.woff2?v=20261205") format("woff2");
 }
 
 @font-face {
@@ -17,7 +17,8 @@
   font-style: normal;
   font-weight: 300 700;
   font-display: swap;
-  src: url("/love/fonts/cormorant-garamond-subset.woff2") format("woff2");
+  src: url("/love/fonts/cormorant-garamond-subset.woff2?v=20261205")
+    format("woff2");
 }
 
 :root {

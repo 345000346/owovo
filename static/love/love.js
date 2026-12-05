@@ -5,7 +5,7 @@
  *   - <h1> 与 data-pagefind-ignore 必须保留
  *   - 不得引入 Pagefind 正文标记、修改日期元数据，或协议过滤占位符字样
  */
-import { love } from "./data.js";
+import { love } from "./data.js?v=20261205";
 
 const DAY_MS = 1000 * 60 * 60 * 24;
 const TARGET_OFFSET_MS = 8 * 60 * 60 * 1000;
