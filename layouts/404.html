@@ -5,11 +5,11 @@
             <h1 class="fof-title">404</h1>
             <p class="fof-text">这一页不存在。链接可能已经过期，或者文章被移到了别处。</p>
             <p class="fof-footer"><a href="{{ "" | relLangURL }}">回到首页</a></p>
-            {{- $recent := partial "utils/post-pages.html" . | first 5 -}}
+            {{- $recent := partialCached "utils/post-pages.html" . "post" | first 5 -}}
             {{- if $recent -}}
                 <section class="fof-recent" aria-labelledby="fof-recent-title">
                     <h2 id="fof-recent-title">最近文章</h2>
-                    {{ partial "utils/list-item.html" (dict "pages" $recent "headingLevel" "h3") }}
+                    {{ partial "utils/list-item.html" (dict "pages" $recent "dateFormat" .Site.Params.postMetaDateFormat) }}
                 </section>
             {{- end -}}
         </div>

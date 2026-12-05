@@ -2,11 +2,13 @@
 {{- $source := .Params.source -}}
 {{- $isHttpSource := and $source (or (strings.HasPrefix $source "https://") (strings.HasPrefix $source "http://")) -}}
 {{- $author := partial "utils/author.html" . -}}
-{{ with $author.name }}
+{{ if or $author.name $isHttpSource }}
     <ul class="post-copyright">
-        <li class="copyright-item">
-            <span class="copyright-item-text">作者：</span>{{ . }}
-        </li>
+        {{ with $author.name }}
+            <li class="copyright-item">
+                <span class="copyright-item-text">作者：</span>{{ . }}
+            </li>
+        {{ end }}
         {{ if $isHttpSource }}
             <li class="copyright-item"><span class="copyright-item-text">链接：</span><a href="{{ $source | safeURL }}" target="_blank" rel="external noopener noreferrer">{{ $source }}</a></li>
         {{ else }}

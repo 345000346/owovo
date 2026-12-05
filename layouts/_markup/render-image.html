@@ -3,9 +3,9 @@
     （如确属首屏 LCP 的封面图）。正文截图即便排在首位也多在折线以下，不做猜测。
     data-no-dark-filter 同为 Markdown 块属性（如 `{data-no-dark-filter=true}`；markup.yaml 已开启 attribute.block）。 */}}
 {{- $attributes := .Attributes | default dict -}}
-{{- $isEager := isset $attributes "data-eager" -}}
+{{- $isEager := and (isset $attributes "data-eager") (ne (printf "%v" (index $attributes "data-eager")) "false") -}}
 {{- $loading := cond $isEager "eager" "lazy" -}}
-{{- $noDarkFilter := isset $attributes "data-no-dark-filter" -}}
+{{- $noDarkFilter := and (isset $attributes "data-no-dark-filter") (ne (printf "%v" (index $attributes "data-no-dark-filter")) "false") -}}
 {{- $destination := .Destination -}}
 {{- $path := strings.TrimPrefix "./" $destination -}}
 {{- with .Page.Resources.GetMatch $path -}}

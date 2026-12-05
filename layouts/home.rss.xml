@@ -1,21 +1,21 @@
 {{/* 首页 RSS：仅文章摘要；输出 /rss.xml（outputFormats.RSS.baseName）。 */}}
 {{ `<?xml version="1.0" encoding="utf-8"?>` | safeHTML }}
-{{- $pages := partial "utils/post-pages.html" . -}}
+{{- $pages := partialCached "utils/post-pages.html" . "post" -}}
 {{- $limit := .Site.Config.Services.RSS.Limit -}}
 {{- if ge $limit 1 -}}
     {{- $pages = $pages | first $limit -}}
 {{- end }}
 <rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
     <channel>
-        <title>{{ .Site.Title }}</title>
+        <title>{{ .Site.Title | html }}</title>
         <link>{{ .Permalink }}</link>
-        <description>{{ .Site.Params.siteDescription }}</description>
+        <description>{{ .Site.Params.siteDescription | html }}</description>
         <generator>Hugo {{ hugo.Version }} https://gohugo.io/</generator>
         {{ with .Site.Language.Locale }}
             <language>{{ . }}</language>
         {{ end }}
         {{ with .Site.Copyright }}
-            <copyright>{{ . | markdownify | plainify | htmlUnescape }}</copyright>
+            <copyright>{{ . | markdownify | plainify | htmlUnescape | html }}</copyright>
         {{ end }}
         {{ with .OutputFormats.Get "RSS" }}
             <atom:link rel="self" type="{{ .MediaType }}" href="{{ .Permalink }}" />
@@ -23,13 +23,13 @@
         {{ range $pages }}
             {{ $page := . }}
             <item>
-                <title>{{ (partial "utils/title.html" (dict "$" . "title" .Title)).rawTitle }}</title>
+                <title>{{ (partial "utils/title.html" (dict "$" . "title" .Title)).rawTitle | html }}</title>
                 <link>{{ .Permalink }}</link>
                 <guid isPermaLink="true">{{ .Permalink }}</guid>
                 <pubDate>{{ .Date.Format "Mon, 02 Jan 2006 15:04:05 -0700" }}</pubDate>
                 <description>{{ partial "utils/make-links-absolute.html" (dict "$" . "content" $page.Summary) | html }}</description>
                 {{ range $page.GetTerms "tags" }}
-                    <category domain="{{ .Permalink }}">{{ .LinkTitle | default .Data.Term }}</category>
+                    <category domain="{{ .Permalink | html }}">{{ .LinkTitle | default .Data.Term | html }}</category>
                 {{ end }}
             </item>
         {{ end }}
