@@ -317,20 +317,19 @@ import { love } from "./data.js";
   }
 
   function setupTocSpy() {
-    const linkNodes = () =>
-      Array.from(document.querySelectorAll("[data-toc-link]"));
+    const links = Array.from(document.querySelectorAll("[data-toc-link]"));
+    const entries = links
+      .map((link) => {
+        const id = link.getAttribute("href")?.slice(1);
+        const section = id ? document.getElementById(id) : null;
+        return section ? { link, section } : null;
+      })
+      .filter(Boolean);
 
-    const sectionEntries = () =>
-      linkNodes()
-        .map((link) => {
-          const id = link.getAttribute("href")?.slice(1);
-          const section = id ? document.getElementById(id) : null;
-          return section ? { link, section } : null;
-        })
-        .filter(Boolean);
+    if (!entries.length) return;
 
     const setActive = (activeLink) => {
-      linkNodes().forEach((item) => {
+      links.forEach((item) => {
         const active = item === activeLink;
         item.classList.toggle("is-active", active);
         if (active) item.setAttribute("aria-current", "true");
@@ -339,9 +338,6 @@ import { love } from "./data.js";
     };
 
     const sync = () => {
-      const entries = sectionEntries();
-      if (!entries.length) return;
-
       const offset = Math.min(140, window.innerHeight * 0.22);
       let current = null;
 

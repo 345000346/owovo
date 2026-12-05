@@ -1040,6 +1040,7 @@ a {
   }
 
   .toc {
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: rgba(20, 14, 16, 0.94);
   }
