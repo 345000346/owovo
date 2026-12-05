@@ -1,11 +1,10 @@
-{{/* 文章壳：meta、过时、默认 TOC、Pagefind 正文、版权、标签、上下篇。 */}}
+{{/* 文章壳：meta、默认 TOC、Pagefind 正文、版权、标签、上下篇。 */}}
 {{ define "main" }}
     <main class="main single" id="main">
         <div class="main-inner">
             <article class="post">
                 <h1 class="post-title">{{ (partial "utils/title.html" (dict "$" $ "title" $.Title)).htmlTitle }}</h1>
                 {{ partial "components/post-meta.html" (dict "$" . "isHome" false) }}
-                {{ partial "components/post-outdated.html" . }}
                 {{- $enableTOC := true -}}
                 {{- if isset .Params "toc" -}}
                     {{- $enableTOC = .Params.toc -}}

@@ -22,8 +22,6 @@ const POST_ORDER = [
   "toc",
   "source",
   "author",
-  "outdated",
-  "outdatedNote",
 ];
 
 const PAGE_ORDER = [
