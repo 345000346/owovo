@@ -18,11 +18,45 @@
       name="robots"
       content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai"
     />
-    <meta name="theme-color" content="#140e10" />
+    <meta
+      name="theme-color"
+      content="#f6f1e7"
+      data-theme-color-light="#f6f1e7"
+      data-theme-color-dark="#151110"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var stored = null;
+        try {
+          var raw = localStorage.getItem("love-theme");
+          if (raw === "light" || raw === "dark") stored = raw;
+        } catch (e) {}
+        var isDark = false;
+        try {
+          isDark =
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches;
+        } catch (e) {}
+        var theme = stored || (isDark ? "dark" : "light");
+        root.setAttribute("data-theme", theme);
+        var themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) {
+          var nextColor =
+            theme === "dark"
+              ? themeMeta.getAttribute("data-theme-color-dark")
+              : themeMeta.getAttribute("data-theme-color-light");
+          if (nextColor) themeMeta.setAttribute("content", nextColor);
+        }
+        var schemeMeta = document.querySelector('meta[name="color-scheme"]');
+        if (schemeMeta) schemeMeta.setAttribute("content", theme);
+      })();
+    </script>
     <title>我们的纪念册</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Crect%20width='100'%20height='100'%20rx='24'%20fill='%23140e10'/%3E%3Cpath%20d='M50%2074c-18-14-30-24-30-38%200-9%207-16%2016-16%206%200%2011%203%2014%208%203-5%208-8%2014-8%209%200%2016%207%2016%2016%200%2014-12%2024-30%2038z'%20fill='%23d9a59c'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Crect%20width='100'%20height='100'%20rx='22'%20fill='%23a33b2d'/%3E%3Cpath%20d='M50%2074c-18-14-30-24-30-38%200-9%207-16%2016-16%206%200%2011%203%2014%208%203-5%208-8%2014-8%209%200%2016%207%2016%2016%200%2014-12%2024-30%2038z'%20fill='%23f6f1e7'/%3E%3C/svg%3E"
     />
     <link rel="apple-touch-icon" href="/love/apple-touch-icon.png" />
     <link
@@ -39,7 +73,7 @@
       href="/love/fonts/cormorant-garamond-subset.woff2?v=20261205"
       crossorigin
     />
-    <link rel="stylesheet" href="/love/love.css?v=20261205-3" />
+    <link rel="stylesheet" href="/love/love.css?v=20261207" />
   </head>
   <body data-pagefind-ignore>
     <div class="paper-grain" aria-hidden="true"></div>
@@ -47,85 +81,142 @@
 
     <main class="memorial-page">
       <section class="cover" id="top" aria-labelledby="coverTitle">
-        <div class="cover-glow" aria-hidden="true"></div>
-        <div class="cover-frame" aria-hidden="true">
-          <span class="cover-frame-inner"></span>
-        </div>
-        <div class="cover-inner">
-          <p class="cover-kicker">
-            <span class="kicker-rule" aria-hidden="true"></span>
-            <span class="kicker-text"
-              >始于 <span data-love-start-display>2021.08.13</span></span
+        <div class="cover-sheet">
+          <div class="cover-bar">
+            <p class="cover-meta">
+              <span class="cover-meta-dot" aria-hidden="true"></span>
+              <span>珍藏纪念册</span>
+            </p>
+            <button
+              type="button"
+              class="theme-toggle"
+              data-theme-toggle
+              aria-label="切换浅色与深色阅读模式"
+              title="切换浅色与深色阅读模式"
+              hidden
             >
-            <span class="kicker-rule" aria-hidden="true"></span>
-          </p>
-          <h1 class="cover-title" id="coverTitle">我们的纪念册</h1>
-          <p class="cover-subtitle">
-            把喜欢过成日常，把日常写成<span class="subtitle-break"><br /></span
-            >值得回看的纪念。
-          </p>
-
-          <div class="cover-timer">
-            <span class="timer-emblem" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="none">
-                <path
-                  d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"
-                  fill="currentColor"
-                />
-              </svg>
-            </span>
-            <span class="timer-label" id="loveTimerLabel"
-              >我们已经相爱了多久</span
-            >
-            <div
-              id="loveTimer"
-              class="love-timer"
-              role="timer"
-              aria-labelledby="loveTimerLabel"
-            >
-              <p class="timer-primary">
-                <span class="timer-primary-years">
-                  <span data-timer="years" class="timer-value">—</span>
-                  <span class="timer-unit">年</span>
-                </span>
-                <span class="timer-primary-days">
-                  <span data-timer="days" class="timer-value">—</span>
-                  <span class="timer-unit">天</span>
-                </span>
-              </p>
-              <p class="timer-secondary">
-                <span data-timer="hours" class="timer-value">—</span>
-                <span class="timer-unit">时</span>
-                <span class="timer-sep" aria-hidden="true">:</span>
-                <span data-timer="minutes" class="timer-value">—</span>
-                <span class="timer-unit">分</span>
-                <span class="timer-sep" aria-hidden="true">:</span>
-                <span data-timer="seconds" class="timer-value">—</span>
-                <span class="timer-unit">秒</span>
-              </p>
-            </div>
-            <noscript>（需要启用 JavaScript 才能显示计时器）</noscript>
+              <svg
+                viewBox="0 0 16 16"
+                width="15"
+                height="15"
+                fill="none"
+                aria-hidden="true"
+                data-theme-icon
+              ></svg>
+            </button>
           </div>
 
-          <p class="cover-note">
-            这一页最想认真记住的，不是某个漂亮的句子，而是直到此刻，我们依然在一起好好相爱。
-          </p>
-        </div>
+          <div class="cover-inner">
+            <p class="cover-kicker">
+              <span class="kicker-rule" aria-hidden="true"></span>
+              <span class="kicker-text"
+                >始于 <span data-love-start-display>2021.08.13</span></span
+              >
+              <span class="kicker-rule" aria-hidden="true"></span>
+            </p>
 
-        <a class="scroll-cue" href="#toc">向下翻阅纪念册</a>
+            <div class="cover-title-row">
+              <h1 class="cover-title" id="coverTitle">我们的纪念册</h1>
+              <span class="seal-mark" aria-hidden="true">
+                <span>纪</span>
+                <span>念</span>
+              </span>
+            </div>
+
+            <p class="cover-subtitle">
+              把喜欢过成日常，把日常写成<span class="subtitle-break"
+                ><br /></span
+              >值得回看的纪念。
+            </p>
+
+            <div class="cover-timer">
+              <p class="timer-head">
+                <span class="timer-label" id="loveTimerLabel"
+                  >我们已经相爱了多久</span
+                >
+                <span class="timer-head-dot" aria-hidden="true"></span>
+                <span class="timer-total"
+                  >相爱第 <span data-timer="totalDays">—</span> 天</span
+                >
+              </p>
+
+              <div
+                id="loveTimer"
+                class="love-timer"
+                role="timer"
+                aria-labelledby="loveTimerLabel"
+              >
+                <p class="timer-primary">
+                  <span class="timer-primary-years">
+                    <span data-timer="years" class="timer-value">—</span>
+                    <span class="timer-unit">年</span>
+                  </span>
+                  <span class="timer-divider" aria-hidden="true"></span>
+                  <span class="timer-primary-days">
+                    <span data-timer="days" class="timer-value">—</span>
+                    <span class="timer-unit">天</span>
+                  </span>
+                </p>
+                <p class="timer-secondary">
+                  <span class="timer-pulse" aria-hidden="true"></span>
+                  <span data-timer="hours" class="timer-value">—</span>
+                  <span class="timer-unit">时</span>
+                  <span class="timer-sep" aria-hidden="true">:</span>
+                  <span data-timer="minutes" class="timer-value">—</span>
+                  <span class="timer-unit">分</span>
+                  <span class="timer-sep" aria-hidden="true">:</span>
+                  <span data-timer="seconds" class="timer-value">—</span>
+                  <span class="timer-unit">秒</span>
+                </p>
+              </div>
+              <noscript>（需要启用 JavaScript 才能显示计时器）</noscript>
+            </div>
+
+            <p class="cover-note">
+              这一页最想认真记住的，不是某个漂亮的句子，而是直到此刻，我们依然在一起好好相爱。
+            </p>
+          </div>
+
+          <div class="cover-foot">
+            <a class="scroll-cue" href="#toc">向下翻阅纪念册</a>
+          </div>
+        </div>
       </section>
 
       <nav class="toc" id="toc" aria-label="纪念册目录">
         <div class="toc-inner">
-          <p class="toc-label">
-            <a class="toc-brand" href="#top">目录</a>
-          </p>
+          <a
+            class="toc-brand"
+            href="#top"
+            aria-label="我们的纪念册，回到封面"
+            title="回到封面"
+          >
+            <span class="toc-brand-mark" aria-hidden="true"></span>
+            <span class="toc-brand-text">我们的纪念册</span>
+          </a>
           <ol class="toc-list" data-toc-list>
             <li><a href="#letter" data-toc-link>扉页</a></li>
             <li><a href="#themes" data-toc-link>章节</a></li>
             <li><a href="#chronicle" data-toc-link>节点</a></li>
             <li><a href="#epilogue" data-toc-link>以后</a></li>
           </ol>
+          <button
+            type="button"
+            class="theme-toggle"
+            data-theme-toggle
+            aria-label="切换浅色与深色阅读模式"
+            title="切换浅色与深色阅读模式"
+            hidden
+          >
+            <svg
+              viewBox="0 0 16 16"
+              width="15"
+              height="15"
+              fill="none"
+              aria-hidden="true"
+              data-theme-icon
+            ></svg>
+          </button>
         </div>
         <div class="toc-progress" aria-hidden="true"></div>
       </nav>
@@ -138,39 +229,51 @@
             <p class="section-lead">
               有些喜欢适合热烈表达，有些喜欢更适合被安静收藏。你和我，是后者，也是最珍贵的那一种。
             </p>
+            <span class="letter-rule" aria-hidden="true"></span>
           </header>
-          <div class="prose">
-            <p>
-              在和你相处的日子里，我越来越确定，我们是如此契合，也总能在很小的细节里听懂对方没说完的话。
-            </p>
-            <p>
-              我很喜欢被你需要的感觉，也很喜欢你的直率与可爱。那些被你信任、被你依赖的瞬间，总让我觉得自己被认真放在心上。
-            </p>
-            <p>
-              我愿意和你一起慢慢长大，也愿意和你一起偶尔幼稚。比起轰轰烈烈，我更想和你把日子安安静静地过成一起慢慢变老的样子。
-            </p>
-            <p class="prose-sign">写给你的人</p>
-          </div>
+
+          <article class="prose-sheet">
+            <div class="prose">
+              <p>
+                在和你相处的日子里，我越来越确定，我们是如此契合，也总能在很小的细节里听懂对方没说完的话。
+              </p>
+              <p>
+                我很喜欢被你需要的感觉，也很喜欢你的直率与可爱。那些被你信任、被你依赖的瞬间，总让我觉得自己被认真放在心上。
+              </p>
+              <p>
+                我愿意和你一起慢慢长大，也愿意和你一起偶尔幼稚。比起轰轰烈烈，我更想和你把日子安安静静地过成一起慢慢变老的样子。
+              </p>
+            </div>
+            <footer class="prose-foot">
+              <p class="prose-sign">写给你的人</p>
+              <span class="seal-inline" aria-hidden="true">念</span>
+            </footer>
+          </article>
         </div>
       </section>
 
       <section class="section themes" id="themes" aria-labelledby="themesTitle">
         <div class="section-inner">
-          <header class="section-head section-head--center">
-            <p class="section-index">相处章节</p>
-            <h2 id="themesTitle">
-              把爱拆开来看，<span class="heading-break"><br /></span
-              >原来每一页都很具体
-            </h2>
+          <header class="themes-head">
+            <div class="section-head">
+              <p class="section-index">相处章节</p>
+              <h2 id="themesTitle">
+                把爱拆开来看，<span class="heading-break"><br /></span
+                >原来每一页都很具体
+              </h2>
+            </div>
             <p class="section-lead">
               不是所有温柔都需要惊天动地，很多时候，爱只是刚好懂你，也刚好想陪你久一点。
             </p>
           </header>
+
           <div class="theme-list">
             <article class="theme-piece">
-              <p class="theme-order" aria-hidden="true">01</p>
-              <div class="theme-copy">
+              <div class="theme-heading">
+                <p class="theme-order" aria-hidden="true">01</p>
                 <h3>默契与了解</h3>
+              </div>
+              <div class="theme-copy">
                 <p>
                   我们俩能互相 get 到对方的点，大概是因为我足够了解你，你也足够了解我。
                 </p>
@@ -179,10 +282,13 @@
                 </p>
               </div>
             </article>
+
             <article class="theme-piece">
-              <p class="theme-order" aria-hidden="true">02</p>
-              <div class="theme-copy">
+              <div class="theme-heading">
+                <p class="theme-order" aria-hidden="true">02</p>
                 <h3>陪伴与幸福</h3>
+              </div>
+              <div class="theme-copy">
                 <p>
                   我愿意和你一起“幼稚”，也愿意和你一起玩到老；有你陪伴的日子，即使平淡，也觉得浪漫。
                 </p>
@@ -191,10 +297,13 @@
                 </p>
               </div>
             </article>
+
             <article class="theme-piece">
-              <p class="theme-order" aria-hidden="true">03</p>
-              <div class="theme-copy">
+              <div class="theme-heading">
+                <p class="theme-order" aria-hidden="true">03</p>
                 <h3>分享与未来</h3>
+              </div>
+              <div class="theme-copy">
                 <p>
                   我想和你分享各种无关紧要的小事，因为世界很大，能遇见一个愿意认真听你说话的人，真的很难得。
                 </p>
@@ -213,22 +322,26 @@
         aria-labelledby="chronicleTitle"
       >
         <div class="section-inner">
-          <header class="section-head section-head--center">
-            <p class="section-index">纪念节点</p>
-            <h2 id="chronicleTitle">
-              那些值得一遍遍<span class="heading-break"><br /></span
-              >回看的日子
-            </h2>
-            <p class="section-lead">
-              有些日期因为发生在日历上而被记住，有些日期因为发生在我们之间，而变得格外重要。
-            </p>
+          <header class="chronicle-header">
+            <div class="section-head">
+              <p class="section-index">纪念节点</p>
+              <h2 id="chronicleTitle">
+                那些值得一遍遍<span class="heading-break"><br /></span>回看的日子
+              </h2>
+              <p class="section-lead">
+                有些日期因为发生在日历上而被记住，有些日期因为发生在我们之间，而变得格外重要。
+              </p>
+            </div>
+            <p class="chronicle-stats" data-chronicle-stats hidden></p>
           </header>
+
           <nav
             class="timeline-years"
-            aria-label="纪念节点"
+            aria-label="纪念节点年份"
             data-timeline-years
             hidden
           ></nav>
+
           <ol class="timeline" data-timeline>
             <li class="timeline-fallback">
               <noscript>
@@ -251,24 +364,23 @@
           <h2 id="epilogueTitle">写给以后</h2>
           <div class="epilogue-divider" aria-hidden="true">
             <span class="epilogue-divider-line"></span>
-            <svg viewBox="0 0 24 24" width="11" height="11" fill="none">
-              <path
-                d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"
-                fill="currentColor"
-              />
-            </svg>
+            <span class="epilogue-diamond"></span>
             <span class="epilogue-divider-line"></span>
           </div>
-          <p>
-            一见钟情是浪漫，日久生情是陪伴，而我最想要的，是未来每一次回头时，身边都还是你。
+          <div class="epilogue-prose">
+            <p>
+              一见钟情是浪漫，日久生情是陪伴，而我最想要的，是未来每一次回头时，身边都还是你。
+            </p>
+            <p>
+              愿这个计时器一直走下去，也愿我们把往后的每一天，都继续过成值得珍藏的纪念。
+            </p>
+            <p>
+              这本纪念册还没有写完——等新的日子到来，我们会回来，把更多值得记住的瞬间，继续写进这里。
+            </p>
+          </div>
+          <p class="epilogue-endmark">
+            <span>未</span><span>完</span><span>待</span><span>续</span>
           </p>
-          <p>
-            愿这个计时器一直走下去，也愿我们把往后的每一天，都继续过成值得珍藏的纪念。
-          </p>
-          <p>
-            这本纪念册还没有写完——等新的日子到来，我们会回来，把更多值得记住的瞬间，继续写进这里。
-          </p>
-          <p class="epilogue-endmark"><span>未完待续</span></p>
           <p class="back-to-cover-wrap">
             <a class="back-to-cover" href="#top">
               <svg
@@ -280,7 +392,7 @@
                 aria-hidden="true"
               >
                 <path
-                  d="M8 13V3.5M4 7.2L8 3.2L12 7.2"
+                  d="M8 13V3.5M4.2 7.2L8 3.4L11.8 7.2"
                   stroke="currentColor"
                   stroke-width="1.2"
                   stroke-linecap="round"
@@ -303,6 +415,6 @@
       <p>写给你，也写给我们的以后。</p>
     </footer>
 
-    <script type="module" src="/love/love.js?v=20261205-3"></script>
+    <script type="module" src="/love/love.js?v=20261207"></script>
   </body>
 </html>

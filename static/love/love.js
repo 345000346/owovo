@@ -1,6 +1,11 @@
 /**
- * 纪念册交互：相爱计时器、时间线渲染、滚动揭示、目录高亮。
+ * 纪念册交互：系统主题跟随与切换、相爱计时器、正序编年渲染、滚动揭示、目录高亮。
  * 独立于 Hugo 的静态项目，仅随仓库 static/ 原样发布。
+ * 与 static/love.html 内联 FOUC 脚本的主题契约（须同步）：
+ *   - localStorage key: "love-theme"（仅存手动覆盖值 "light" | "dark"，缺省跟随系统）
+ *   - documentElement[data-theme]: "light" | "dark"
+ *   - meta[name="theme-color"]: 同步 data-theme-color-light / data-theme-color-dark
+ *   - meta[name="color-scheme"]: 同步 "light" | "dark"
  * 与 scripts/smoke-public.mjs 的隐性契约（全站 HTML 扫描会覆盖本页）：
  *   - <h1> 与 data-pagefind-ignore 必须保留
  *   - 不得引入 Pagefind 正文标记、修改日期元数据，或协议过滤占位符字样
@@ -11,11 +16,26 @@ const DAY_MS = 1000 * 60 * 60 * 24;
 const TARGET_OFFSET_MS = 8 * 60 * 60 * 1000;
 const REVEAL_BATCH_STEP_MS = 80;
 const REVEAL_BATCH_MAX_MS = 240;
-const REVEAL_DURATION_MS = 900;
+const REVEAL_DURATION_MS = 820;
+const THEME_STORAGE_KEY = "love-theme";
 
-const reducedMotionQuery = window.matchMedia(
-  "(prefers-reduced-motion: reduce)",
-);
+const ICON_MOON =
+  '<path d="M12.8 10.2A5.3 5.3 0 0 1 5.8 3.2a5.5 5.5 0 1 0 7 7Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>';
+const ICON_SUN =
+  '<circle cx="8" cy="8" r="2.7" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>';
+
+function matchMediaSafe(query) {
+  try {
+    return typeof window.matchMedia === "function"
+      ? window.matchMedia(query)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+const reducedMotionQuery = matchMediaSafe("(prefers-reduced-motion: reduce)");
+const darkSchemeQuery = matchMediaSafe("(prefers-color-scheme: dark)");
 
 const startAt = love.startAt || "";
 const startDate = startAt ? new Date(startAt) : null;
@@ -25,9 +45,108 @@ let timerRoot = null;
 let timerNodes = null;
 let lastTimerValues = null;
 let timerTimeoutId = 0;
+let transientThemeOverride = null;
 
 function prefersReducedMotion() {
-  return reducedMotionQuery.matches;
+  return reducedMotionQuery?.matches === true;
+}
+
+function getSystemTheme() {
+  return darkSchemeQuery?.matches === true ? "dark" : "light";
+}
+
+function readStoredTheme() {
+  if (transientThemeOverride) return transientThemeOverride;
+  try {
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    return raw === "light" || raw === "dark" ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredTheme(value) {
+  try {
+    if (value === "light" || value === "dark") {
+      localStorage.setItem(THEME_STORAGE_KEY, value);
+    } else {
+      localStorage.removeItem(THEME_STORAGE_KEY);
+    }
+    transientThemeOverride = null;
+  } catch {
+    transientThemeOverride = value;
+  }
+}
+
+function syncThemeMeta(theme) {
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    const light =
+      themeMeta.dataset.themeColorLight || themeMeta.getAttribute("content");
+    const dark = themeMeta.dataset.themeColorDark || light;
+    const next = theme === "dark" ? dark : light;
+    if (next && themeMeta.getAttribute("content") !== next) {
+      themeMeta.setAttribute("content", next);
+    }
+  }
+  const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+  if (schemeMeta && schemeMeta.getAttribute("content") !== theme) {
+    schemeMeta.setAttribute("content", theme);
+  }
+}
+
+function syncThemeButtons(theme) {
+  const isDark = theme === "dark";
+  const label = isDark
+    ? "当前为深色纸面，点击切换到浅色"
+    : "当前为浅色纸面，点击切换到深色";
+  document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
+    btn.hidden = false;
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("title", label);
+    btn.setAttribute("aria-pressed", String(isDark));
+    const svg = btn.querySelector("[data-theme-icon]");
+    if (svg) svg.innerHTML = isDark ? ICON_SUN : ICON_MOON;
+  });
+}
+
+function applyTheme(theme) {
+  const resolved = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", resolved);
+  syncThemeMeta(resolved);
+  syncThemeButtons(resolved);
+}
+
+function setupTheme() {
+  const resolveEffective = () => readStoredTheme() || getSystemTheme();
+  applyTheme(resolveEffective());
+
+  document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme");
+      const next = current === "dark" ? "light" : "dark";
+      // 切回与系统一致时清除覆盖，后续继续自动跟随系统主题变化
+      writeStoredTheme(next === getSystemTheme() ? null : next);
+      applyTheme(next);
+    });
+  });
+
+  const handleSystemChange = () => {
+    if (!readStoredTheme()) {
+      applyTheme(getSystemTheme());
+    }
+  };
+  if (typeof darkSchemeQuery?.addEventListener === "function") {
+    darkSchemeQuery.addEventListener("change", handleSystemChange);
+  } else if (typeof darkSchemeQuery?.addListener === "function") {
+    darkSchemeQuery.addListener(handleSystemChange);
+  }
+
+  window.addEventListener("storage", (event) => {
+    if (event.key !== THEME_STORAGE_KEY) return;
+    transientThemeOverride = null;
+    applyTheme(resolveEffective());
+  });
 }
 
 function formatStartDisplay(value) {
@@ -66,7 +185,7 @@ function fromTargetWallTime(
 /** 日历年差 + 自上次周年日起的整天数（与「满 x 年 y 天」口语一致）。 */
 function diffCalendar(from, to) {
   if (to <= from) {
-    return { years: 0, days: 0, hours: 0, minutes: 0, seconds: 0 };
+    return { years: 0, days: 0, hours: 0, minutes: 0, seconds: 0, totalDays: 1 };
   }
 
   const fromWall = toTargetWallTime(from);
@@ -101,8 +220,9 @@ function diffCalendar(from, to) {
   const hours = Math.floor(afterDays / (1000 * 60 * 60));
   const minutes = Math.floor((afterDays % (1000 * 60 * 60)) / (1000 * 60));
   const seconds = Math.floor((afterDays % (1000 * 60)) / 1000);
+  const totalDays = daysBetween(from, to) + 1;
 
-  return { years, days, hours, minutes, seconds };
+  return { years, days, hours, minutes, seconds, totalDays };
 }
 
 function daysBetween(from, to) {
@@ -145,11 +265,11 @@ function animateDigit(el) {
   if (!el || prefersReducedMotion() || typeof el.animate !== "function") return;
   el.animate(
     [
-      { opacity: 0.35, transform: "translate3d(0, 0.5rem, 0)" },
+      { opacity: 0.35, transform: "translate3d(0, 0.36rem, 0)" },
       { opacity: 1, transform: "none" },
     ],
     {
-      duration: 420,
+      duration: 380,
       easing: "cubic-bezier(0.25, 1, 0.5, 1)",
     },
   );
@@ -165,6 +285,7 @@ function updateTimer() {
     hours: pad2(parts.hours),
     minutes: pad2(parts.minutes),
     seconds: pad2(parts.seconds),
+    totalDays: parts.totalDays.toLocaleString("zh-CN"),
   };
   const shouldAnimate = lastTimerValues !== null;
 
@@ -216,6 +337,7 @@ function setupTimer() {
     hours: timerRoot.querySelector('[data-timer="hours"]'),
     minutes: timerRoot.querySelector('[data-timer="minutes"]'),
     seconds: timerRoot.querySelector('[data-timer="seconds"]'),
+    totalDays: document.querySelector('[data-timer="totalDays"]'),
   };
 
   updateTimer();
@@ -231,28 +353,62 @@ function renderTimeline() {
   if (!timeline || !love.chronicle?.events?.length || !isValidDate(startDate))
     return;
 
+  const parsed = love.chronicle.events
+    .map((event) => {
+      const eventDate = parseEventDate(event.date);
+      if (!eventDate) return null;
+      const wall = toTargetWallTime(eventDate);
+      return {
+        ...event,
+        eventDate,
+        year: wall.getUTCFullYear(),
+        md: `${pad2(wall.getUTCMonth() + 1)}.${pad2(wall.getUTCDate())}`,
+      };
+    })
+    .filter(Boolean);
+
+  if (!parsed.length) return;
+
+  const yearCounts = new Map();
+  parsed.forEach((event) => {
+    yearCounts.set(event.year, (yearCounts.get(event.year) || 0) + 1);
+  });
+
   const fragment = document.createDocumentFragment();
   const usedIds = new Set();
   const years = [];
   let lastYear = null;
 
-  love.chronicle.events.forEach((event) => {
-    const eventDate = parseEventDate(event.date);
-    if (!eventDate) return;
-
-    const year = toTargetWallTime(eventDate).getUTCFullYear();
-    if (year !== lastYear) {
-      const yearId = `y-${year}`;
+  parsed.forEach((event) => {
+    if (event.year !== lastYear) {
+      const yearId = `y-${event.year}`;
       const yearItem = document.createElement("li");
       yearItem.className = "timeline-year";
       yearItem.id = yearId;
-      yearItem.textContent = String(year);
+
+      const yearNum = document.createElement("span");
+      yearNum.className = "timeline-year-num";
+      yearNum.textContent = String(event.year);
+
+      const yearLine = document.createElement("span");
+      yearLine.className = "timeline-year-line";
+      yearLine.setAttribute("aria-hidden", "true");
+
+      const yearCount = document.createElement("span");
+      yearCount.className = "timeline-year-count";
+      yearCount.textContent = `${yearCounts.get(event.year)} 记`;
+
+      yearItem.append(yearNum, yearLine, yearCount);
       fragment.append(yearItem);
-      years.push({ year, id: yearId });
-      lastYear = year;
+      years.push({
+        year: event.year,
+        id: yearId,
+        count: yearCounts.get(event.year),
+      });
+      lastYear = event.year;
     }
 
-    const dayCount = daysBetween(startDate, eventDate);
+    const dayCount = daysBetween(startDate, event.eventDate);
     const tone = event.tone || "normal";
     const item = document.createElement("li");
     item.className = "timeline-item";
@@ -276,7 +432,17 @@ function renderTimeline() {
     dateP.className = "timeline-date";
     const time = document.createElement("time");
     time.dateTime = event.date;
-    time.textContent = formatDotDate(event.date);
+
+    const fullDate = document.createElement("span");
+    fullDate.className = "timeline-full-date";
+    fullDate.textContent = formatDotDate(event.date);
+
+    const mdSpan = document.createElement("span");
+    mdSpan.className = "timeline-md";
+    mdSpan.setAttribute("aria-hidden", "true");
+    mdSpan.textContent = event.md;
+
+    time.append(fullDate, mdSpan);
     dateP.append(time);
 
     const daysP = document.createElement("p");
@@ -299,14 +465,40 @@ function renderTimeline() {
 
   timeline.replaceChildren(fragment);
 
+  const statsEl = document.querySelector("[data-chronicle-stats]");
+  if (statsEl) {
+    const yearsSpan = document.createElement("span");
+    const yearsNum = document.createElement("span");
+    yearsNum.className = "chronicle-stats-num";
+    yearsNum.textContent = String(years.length);
+    yearsSpan.append(yearsNum, "个年头");
+
+    const dot = document.createElement("span");
+    dot.className = "chronicle-stats-dot";
+    dot.setAttribute("aria-hidden", "true");
+
+    const countSpan = document.createElement("span");
+    const countNum = document.createElement("span");
+    countNum.className = "chronicle-stats-num";
+    countNum.textContent = String(parsed.length);
+    countSpan.append(countNum, "个节点");
+
+    statsEl.replaceChildren(yearsSpan, dot, countSpan);
+    statsEl.hidden = false;
+  }
+
   const yearsNav = document.querySelector("[data-timeline-years]");
   if (yearsNav && years.length > 1) {
     const navFragment = document.createDocumentFragment();
-    years.forEach(({ year, id }) => {
+    years.forEach(({ year, id, count }) => {
       const link = document.createElement("a");
       link.className = "timeline-year-link";
       link.href = `#${id}`;
-      link.textContent = String(year);
+      link.setAttribute("aria-label", `${year} 年，${count} 记`);
+      const sup = document.createElement("sup");
+      sup.setAttribute("aria-hidden", "true");
+      sup.textContent = String(count);
+      link.append(String(year), sup);
       navFragment.append(link);
     });
     yearsNav.replaceChildren(navFragment);
@@ -317,10 +509,10 @@ function renderTimeline() {
 function setupRevealAnimations() {
   const revealSelectors = [
     ".letter .section-head",
-    ".letter .prose",
-    ".themes .section-head",
+    ".letter .prose-sheet",
+    ".themes-head",
     ".theme-piece",
-    ".chronicle .section-head",
+    ".chronicle-header",
     ".timeline-item",
     ".epilogue-inner",
   ];
@@ -388,8 +580,8 @@ function setupRevealAnimations() {
       });
     },
     {
-      threshold: 0.16,
-      rootMargin: "0px 0px -12% 0px",
+      threshold: 0.14,
+      rootMargin: "0px 0px -10% 0px",
     },
   );
   revealElements.forEach((el) => revealObserver.observe(el));
@@ -498,6 +690,7 @@ function setupTocSpy() {
 
 function init() {
   if (!document.querySelector(".memorial-page")) return;
+  setupTheme();
   syncLoveStartDisplay();
   renderTimeline();
   setupTimer();
