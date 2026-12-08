@@ -1,0 +1,72 @@
+/* 纸面细线设计令牌（原 v1 冷灰绿纸面 + 印泥朱红色板，单套 light-dark() + 0 字体负载）。 */
+@layer tokens {
+  :root {
+    color-scheme: light dark;
+
+    /* 冷灰绿纸面 / 墨绿暗底 + 阶梯墨色（全部 ≥ WCAG 2.2 AA） */
+    --color-primary: light-dark(hsl(8, 58%, 40%), hsl(13, 62%, 66%));
+    --color-bg: light-dark(hsl(69, 16%, 92%), hsl(105, 10%, 8%));
+    --color-contrast-lower: light-dark(hsl(73, 15%, 88%), hsl(100, 10%, 11%));
+    --color-contrast-low: light-dark(hsl(80, 11%, 78%), hsl(100, 9%, 19%));
+    --color-contrast-medium: light-dark(hsl(90, 5%, 38%), hsl(84, 7%, 60%));
+    --color-contrast-high: light-dark(hsl(86, 10%, 14%), hsl(71, 15%, 86%));
+    --color-contrast-higher: light-dark(hsl(83, 21%, 7%), hsl(65, 20%, 93%));
+
+    /* 纸面辅色 */
+    --color-code-bg: color-mix(in srgb, var(--color-contrast-lower) 55%, var(--color-bg));
+    --color-primary-soft: color-mix(in srgb, var(--color-primary) 11%, transparent);
+    --color-highlight-bg: light-dark(#e8e2b5, #4d4520);
+    --color-highlight-text: var(--color-contrast-higher);
+
+    /* GitHub Alerts Callout 细线语义色 */
+    --callout-note: light-dark(#2457a6, #8bb9ff);
+    --callout-tip: light-dark(#1f6f4a, #6ad1a0);
+    --callout-important: light-dark(#6b3fa0, #c49bff);
+    --callout-warning: light-dark(#8f5200, #f2b75b);
+    --callout-caution: var(--color-primary);
+
+    /* Chroma 语法高亮：原 manni (浅) / dracula (深)，单套 light-dark()（均 ≥ 4.5:1） */
+    --chroma-line-highlight-bg: light-dark(#e0e3d5, #2b3027);
+    --chroma-line-numbers: light-dark(#5f5f5f, #8b9cd8);
+    --chroma-keyword: light-dark(#006699, #ff79c6);
+    --chroma-declaration: light-dark(#006699, #8be9fd);
+    --chroma-name: light-dark(#4a4ab8, #8be9fd);
+    --chroma-attribute: light-dark(#330099, #50fa7b);
+    --chroma-literal: light-dark(#b02a00, #f1fa8c);
+    --chroma-number: light-dark(#9a4400, #bd93f9);
+    --chroma-comment: light-dark(#0066aa, #8b9cd8);
+    --chroma-deleted: light-dark(#b00000, #ff5555);
+    --chroma-inserted: light-dark(#1d6641, #50fa7b);
+    --chroma-output: light-dark(#5f5f5f, #c8cad4);
+
+    /* 0 字体负载双角色系统栈：UI 现代无衬线；大标题与正文优先高素质系统衬线，刻意排除点阵 SimSun */
+    --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei",
+      "Noto Sans CJK SC", sans-serif;
+    --font-editorial: "Iowan Old Style", Georgia, "Songti SC",
+      "Noto Serif CJK SC", "Source Han Serif SC", system-ui, -apple-system,
+      "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Mono", "SF Mono", ui-monospace,
+      Menlo, Consolas, monospace;
+
+    /* 尺寸与排版节奏（原 42em × 18px ≈ 47.25rem；尊重用户根字号 100%） */
+    --content-width: 47.25rem;
+    --header-height: 3.8rem;
+    --line-height-base: 1.7;
+    --line-height-prose: 1.95;
+    --gutter: 1.25rem;
+
+    /* 动效 */
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --dur-fast: 180ms;
+    --dur-base: 300ms;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+}

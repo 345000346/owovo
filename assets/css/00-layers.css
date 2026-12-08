@@ -1,0 +1,2 @@
+/* 显式级联层级：消除特异性竞赛与样式泄露。 */
+@layer reset, tokens, base, layout, components, prose, pages, utilities;
