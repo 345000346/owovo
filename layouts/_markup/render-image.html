@@ -1,13 +1,18 @@
-{{/* 页内图：资源目录图出响应式 WebP；外链原样。
-    默认全部 lazy；仅显式标注 {data-eager=true} 的图片用 eager + fetchpriority=high
-    （如确属首屏 LCP 的封面图）。正文截图即便排在首位也多在折线以下，不做猜测。
-    data-no-dark-filter 同为 Markdown 块属性（如 `{data-no-dark-filter=true}`；markup.yaml 已开启 attribute.block）。 */}}
+{{/* 页内图：资源目录图出 AVIF + WebP 双源响应式 <picture>；独立块图包 <figure>/<figcaption> 并挂载灯箱高清图。
+    支持块属性：{data-no-dark-filter=true} 与 {data-eager=true}。 */}}
 {{- $attributes := .Attributes | default dict -}}
 {{- $isEager := and (isset $attributes "data-eager") (ne (printf "%v" (index $attributes "data-eager")) "false") -}}
 {{- $loading := cond $isEager "eager" "lazy" -}}
 {{- $noDarkFilter := and (isset $attributes "data-no-dark-filter") (ne (printf "%v" (index $attributes "data-no-dark-filter")) "false") -}}
 {{- $destination := .Destination -}}
 {{- $path := strings.TrimPrefix "./" $destination -}}
+{{- $isBlock := .IsBlock -}}
+{{- $alt := .PlainText | default .Text -}}
+{{- $caption := .Title -}}
+
+{{- if $isBlock -}}
+<figure class="prose-figure">
+{{- end -}}
 {{- with .Page.Resources.GetMatch $path -}}
     {{- $image := . -}}
     {{- if in (slice "jpeg" "png" "tiff" "webp") $image.MediaType.SubType -}}
@@ -15,37 +20,67 @@
         {{- if gt $targetWidth 1600 -}}
             {{- $targetWidth = 1600 -}}
         {{- end -}}
-        {{- /* PNG/WebP 的 q 参数无效：仅在需要缩小时重编码，避免同尺寸重压一遍。 */ -}}
         {{- $fallback := $image -}}
         {{- if gt $image.Width $targetWidth -}}
             {{- $fallback = $image.Resize (printf "%dx q82" $targetWidth) -}}
         {{- end -}}
-        {{- $srcset := slice -}}
+        {{- $avifSrcset := slice -}}
+        {{- $webpSrcset := slice -}}
         {{- range slice 640 960 1440 -}}
             {{- if lt . $targetWidth -}}
-                {{- $variant := $image.Resize (printf "%dx webp q75" .) -}}
-                {{- $srcset = $srcset | append (printf "%s %dw" $variant.RelPermalink $variant.Width) -}}
+                {{- $vAvif := $image.Resize (printf "%dx avif q70" .) -}}
+                {{- $vWebp := $image.Resize (printf "%dx webp q76" .) -}}
+                {{- $avifSrcset = $avifSrcset | append (printf "%s %dw" $vAvif.RelPermalink $vAvif.Width) -}}
+                {{- $webpSrcset = $webpSrcset | append (printf "%s %dw" $vWebp.RelPermalink $vWebp.Width) -}}
             {{- end -}}
         {{- end -}}
-        {{- $webp := $image.Resize (printf "%dx webp q75" $targetWidth) -}}
-        {{- $srcset = $srcset | append (printf "%s %dw" $webp.RelPermalink $webp.Width) -}}
-        {{- /* sizes：断点与取值均 = $contentWidth(42em) × 根字号 18px = 756px；改 $contentWidth/$fontSize 需同步。
-             不用 em：媒体查询中的 em 基于 UA 默认字号（≈16px）而非根字号，会偏离实际内容宽。
-             仅多候选时输出：单候选（原图窄于 640）下 sizes 不参与选择。 */ -}}
+        {{- $avifFull := $image.Resize (printf "%dx avif q70" $targetWidth) -}}
+        {{- $webpFull := $image.Resize (printf "%dx webp q76" $targetWidth) -}}
+        {{- $avifSrcset = $avifSrcset | append (printf "%s %dw" $avifFull.RelPermalink $avifFull.Width) -}}
+        {{- $webpSrcset = $webpSrcset | append (printf "%s %dw" $webpFull.RelPermalink $webpFull.Width) -}}
+        {{- $sizes := "(max-width: 920px) 100vw, 920px" -}}
         <picture>
-            <source type="image/webp" srcset="{{ delimit $srcset ", " }}"{{ if gt (len $srcset) 1 }} sizes="(max-width: 756px) 100vw, 756px"{{ end }} />
-            <img src="{{ $fallback.RelPermalink }}" alt="{{ $.Text }}" width="{{ $fallback.Width }}" height="{{ $fallback.Height }}" decoding="async" loading="{{ $loading }}"{{ if $isEager }} fetchpriority="high"{{ end }}{{ if $noDarkFilter }} data-no-dark-filter{{ end }}
-            {{- with $.Title }} title="{{ . }}"{{ end -}}
+            <source type="image/avif" srcset="{{ delimit $avifSrcset ", " }}"{{ if gt (len $avifSrcset) 1 }} sizes="{{ $sizes }}"{{ end }} />
+            <source type="image/webp" srcset="{{ delimit $webpSrcset ", " }}"{{ if gt (len $webpSrcset) 1 }} sizes="{{ $sizes }}"{{ end }} />
+            <img
+                src="{{ $fallback.RelPermalink }}"
+                alt="{{ $alt }}"
+                width="{{ $fallback.Width }}"
+                height="{{ $fallback.Height }}"
+                decoding="async"
+                loading="{{ $loading }}"
+                {{- if $isEager }} fetchpriority="high"{{ end -}}
+                {{- if $noDarkFilter }} data-no-dark-filter{{ end -}}
+                {{- if $isBlock }} data-lightbox-src="{{ $fallback.RelPermalink }}"{{ end -}}
+                {{- with $caption }} title="{{ . }}"{{ end -}}
             />
         </picture>
     {{- else -}}
-        <img src="{{ $image.RelPermalink }}" alt="{{ $.Text }}" decoding="async" loading="{{ $loading }}"{{ if $isEager }} fetchpriority="high"{{ end }}{{ if $noDarkFilter }} data-no-dark-filter{{ end }}
-        {{- with $.Title }} title="{{ . }}"{{ end -}}
+        <img
+            src="{{ $image.RelPermalink }}"
+            alt="{{ $alt }}"
+            decoding="async"
+            loading="{{ $loading }}"
+            {{- if $isEager }} fetchpriority="high"{{ end -}}
+            {{- if $noDarkFilter }} data-no-dark-filter{{ end -}}
+            {{- if $isBlock }} data-lightbox-src="{{ $image.RelPermalink }}"{{ end -}}
+            {{- with $caption }} title="{{ . }}"{{ end -}}
         />
     {{- end -}}
 {{- else -}}
-    {{- /* 外链/非资源图：无法探测尺寸，原样输出（资源目录图见上分支）。 */ -}}
-    <img src="{{ $destination }}" alt="{{ .Text }}" decoding="async" loading="{{ $loading }}"{{ if $isEager }} fetchpriority="high"{{ end }}{{ if $noDarkFilter }} data-no-dark-filter{{ end }}
-    {{- with .Title }} title="{{ . }}"{{ end -}}
+    <img
+        src="{{ $destination }}"
+        alt="{{ $alt }}"
+        decoding="async"
+        loading="{{ $loading }}"
+        {{- if $isEager }} fetchpriority="high"{{ end -}}
+        {{- if $noDarkFilter }} data-no-dark-filter{{ end -}}
+        {{- with $caption }} title="{{ . }}"{{ end -}}
     />
+{{- end -}}
+{{- if $isBlock -}}
+    {{- with $caption -}}
+        <figcaption class="prose-figcaption">{{ . }}</figcaption>
+    {{- end -}}
+</figure>
 {{- end -}}

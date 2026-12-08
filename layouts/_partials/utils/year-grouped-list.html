@@ -1,9 +1,9 @@
-{{/* 按年分组的文章列表（归档 / 标签 term 共用）。dict: pages。 */}}
+{{/* 按年分组的文章列表（年份在左栏，目录式细线清单在右）。dict: pages。 */}}
 {{- with .pages -}}
     {{- range .GroupByDate "2006" }}
-        <div class="year-group">
-            <h2 class="list-year">{{ .Key }}</h2>
+        <section class="year-group" aria-labelledby="year-{{ .Key }}">
+            <h2 id="year-{{ .Key }}" class="list-year">{{ .Key }}</h2>
             {{ partial "utils/list-item.html" (dict "pages" .Pages) }}
-        </div>
+        </section>
     {{ end -}}
 {{- end -}}

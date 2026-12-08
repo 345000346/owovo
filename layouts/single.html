@@ -1,18 +1,32 @@
-{{/* 普通单页（含关于）；文章壳见 post/single。TOC opt-in。 */}}
+{{/* 普通单页（关于、想法等）：TOC 为 opt-in（toc: true）；无文章日期/阅读时长。 */}}
 {{ define "main" }}
+    {{- $hasTOC := and .Params.toc (gt (len (findRE `<li>` .TableOfContents)) 0) -}}
     <main class="main single" id="main">
-        <div class="main-inner">
-            <article class="post">
-                <h1 class="post-title">{{ (partial "utils/title.html" (dict "$" $ "title" $.Title)).htmlTitle }}</h1>
-                {{- /* 普通页（关于、想法）是常青内容：不输出日期与阅读时间。 */ -}}
-                {{- /* 普通页 toc: true 才开 TOC。 */ -}}
-                {{- if .Params.toc -}}
-                    {{- partial "utils/toc.html" . -}}
+        <div class="article-shell{{ if $hasTOC }} has-toc{{ end }}">
+            <article class="article-main">
+                <header class="article-head">
+                    <h1 class="post-title">{{ (partial "utils/title.html" (dict "$" $ "title" $.Title)).htmlTitle }}</h1>
+                </header>
+
+                {{- if $hasTOC -}}
+                    {{ partial "utils/toc.html" (dict "$" . "variant" "mobile") }}
                 {{- end -}}
-                <div class="post-body">
+
+                <div
+                    class="prose"
+                    data-copy-label="复制"
+                    data-copied-label="已复制"
+                    data-copy-failed-label="复制失败"
+                >
                     {{ .Content }}
                 </div>
             </article>
+
+            {{- if $hasTOC -}}
+                <aside class="toc-sidebar" aria-label="页面目录">
+                    {{ partial "utils/toc.html" (dict "$" . "variant" "desktop") }}
+                </aside>
+            {{- end -}}
         </div>
     </main>
 {{ end }}

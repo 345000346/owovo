@@ -1,11 +1,12 @@
-{{/* 首页 RSS：仅文章摘要；输出 /rss.xml（outputFormats.RSS.baseName）。 */}}
+{{/* 首页 RSS：最近 20 篇文章，同时提供摘要 <description> 与全文 <content:encoded> 及 XSL 浏览美化。 */}}
 {{ `<?xml version="1.0" encoding="utf-8"?>` | safeHTML }}
+{{ `<?xml-stylesheet type="text/xsl" href="/rss.xsl"?>` | safeHTML }}
 {{- $pages := partialCached "utils/post-pages.html" . "post" -}}
 {{- $limit := .Site.Config.Services.RSS.Limit -}}
 {{- if ge $limit 1 -}}
     {{- $pages = $pages | first $limit -}}
-{{- end }}
-<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
+{{- end -}}
+<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
     <channel>
         <title>{{ .Site.Title | html }}</title>
         <link>{{ .Permalink }}</link>
@@ -21,13 +22,14 @@
             <atom:link rel="self" type="{{ .MediaType }}" href="{{ .Permalink }}" />
         {{ end }}
         {{ range $pages }}
-            {{ $page := . }}
+            {{- $page := . -}}
             <item>
                 <title>{{ (partial "utils/title.html" (dict "$" . "title" .Title)).rawTitle | html }}</title>
                 <link>{{ .Permalink }}</link>
                 <guid isPermaLink="true">{{ .Permalink }}</guid>
                 <pubDate>{{ .Date.Format "Mon, 02 Jan 2006 15:04:05 -0700" }}</pubDate>
                 <description>{{ partial "utils/make-links-absolute.html" (dict "$" . "content" $page.Summary) | html }}</description>
+                <content:encoded>{{ partial "utils/make-links-absolute.html" (dict "$" . "content" $page.Content) | html }}</content:encoded>
                 {{ range $page.GetTerms "tags" }}
                     <category domain="{{ .Permalink | html }}">{{ .LinkTitle | default .Data.Term | html }}</category>
                 {{ end }}

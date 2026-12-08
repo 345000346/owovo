@@ -1,5 +1,5 @@
-{{/* Markdown 表格：外包 .table-container 便于横向滚动。 */}}
-<div class="table-container">
+{{/* Markdown 表格：外包可聚焦横向滚动容器，满足键盘与读屏无障碍要求。 */}}
+<div class="table-container" tabindex="0" role="region" aria-label="数据表格">
     <table>
         <thead>
             {{- range .THead }}

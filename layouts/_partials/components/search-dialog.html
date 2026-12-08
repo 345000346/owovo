@@ -1,26 +1,39 @@
-{{/* 全站搜索 Dialog + Pagefind 路径配置（data-*，供 search-dialog.js 懒加载）。 */}}
-{{- $pagefindBundle := "pagefind/" | relURL -}}
-{{- $pagefindJS := "pagefind/pagefind-ui.js" | relURL -}}
-{{- $pagefindCSS := "pagefind/pagefind-ui.css" | relURL -}}
-<dialog class="search-dialog" id="search-dialog" aria-labelledby="search-dialog-title" closedby="any">
-    <div class="search-dialog-shell">
-        <header class="search-dialog-header">
-            <h2 id="search-dialog-title">搜索文章</h2>
-            <button class="search-dialog-close" type="button" aria-label="关闭搜索面板">&times;</button>
-        </header>
-        <div class="search-dialog-search" id="search-dialog-search"></div>
-        <footer class="search-dialog-footer">
-            <span class="search-hint search-hint-desktop"><kbd>/</kbd> 或 <kbd>Ctrl</kbd><kbd>K</kbd> 打开</span>
-            <span class="search-hint search-hint-desktop"><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
-            <span class="search-hint search-hint-desktop"><kbd>Enter</kbd> 打开</span>
-            <span class="search-hint search-hint-desktop"><kbd>Esc</kbd> 关闭</span>
-            <span class="search-hint search-hint-touch">点右上角 × 关闭</span>
-        </footer>
-    </div>
+{{/* 纸面细线搜索弹窗（Pagefind Core API 驱动，支持标签筛选与键盘导航）。 */}}
+<dialog id="search-dialog" class="search-dialog" aria-labelledby="search-dialog-label" data-pagefind-ignore>
+    <search class="search-shell">
+        <span id="search-dialog-label" class="visually-hidden">搜索站内文章</span>
+        <div class="search-dialog-header">
+            <input
+                type="search"
+                id="search-input"
+                class="search-input"
+                placeholder="搜索文章标题、正文或标签…"
+                autocomplete="off"
+                spellcheck="false"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="true"
+                aria-controls="search-results"
+                aria-label="搜索站内文章"
+            />
+            <button type="button" id="search-clear" class="search-clear-btn" hidden>清除</button>
+            <button type="button" class="search-dialog-close" aria-label="关闭搜索">关闭</button>
+        </div>
+
+        <div id="search-filters" class="search-filters" role="group" aria-label="按标签筛选" hidden></div>
+
+        <div class="search-body">
+            <p id="search-status" class="search-status" aria-live="polite"></p>
+            <div id="search-results" class="search-results" role="listbox" aria-label="搜索结果"></div>
+        </div>
+
+        <div class="search-dialog-footer">
+            <div class="search-shortcuts" aria-hidden="true">
+                <span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span>
+                <span><kbd>↵</kbd> 打开</span>
+                <span><kbd>Esc</kbd> 关闭</span>
+            </div>
+            <span>Pagefind</span>
+        </div>
+    </search>
 </dialog>
-<template
-    id="search-dialog-config"
-    data-pagefind-bundle="{{ $pagefindBundle }}"
-    data-pagefind-js="{{ $pagefindJS }}"
-    data-pagefind-css="{{ $pagefindCSS }}"
-></template>

@@ -1,10 +1,8 @@
-{{/* head：FOUC、字体、样式/脚本、SEO；页内高亮只在文章页注入。 */}}
-    {{- $isPost := partial "utils/is-post.html" . -}}
+{{/* head：FOUC、原生样式、js.Build 脚本、模板化 Favicon、SEO（0 字体负载、无内联事件处理器）。 */}}
     <meta charset="UTF-8" />
 
     {{ hugo.Generator }}
 
-    {{- /* themeColor / themeColorDark 在 params.yaml 必填（禁止静默空 meta）。 */ -}}
     {{- if not .Site.Params.themeColor -}}
         {{- warnf "params.themeColor is required" -}}
     {{- end -}}
@@ -16,7 +14,7 @@
     <meta name="theme-color" content="{{ $themeColor }}" data-theme-color-light="{{ $themeColor }}" data-theme-color-dark="{{ $themeColorDark }}" />
     <meta name="color-scheme" content="light dark" />
 
-    {{/* FOUC：读 preference → light|dark → data-* / theme-color（与 theme.js 同步；无切换/事件）。 */}}
+    {{/* FOUC：首绘前同步 .js / data-theme / data-theme-preference / theme-color / color-scheme。 */}}
     <script>
       (function () {
         document.documentElement.classList.add("js");
@@ -75,7 +73,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
 
-    {{- /* 分页器按页缓存：缓存的是 utils/post-pages.html 的文章集合（见 home-paginator）。 */ -}}
     {{- $paginator := partial "utils/home-paginator.html" . -}}
     {{- $pageNumber := 1 -}}
     {{- $pageURL := .Permalink -}}
@@ -88,32 +85,10 @@
     {{- $title := partial "utils/title.html" (dict "$" . "title" .Title "pageNumber" $pageNumber) -}}
     <title>{{ $title.title }}</title>
 
-    {{- /* 关键字体 preload：scripts/sync-fonts.mjs → data/font_preload.json */ -}}
-    {{- with hugo.Data.font_preload -}}
-        {{- range .files -}}
-            <link rel="preload" href="{{ printf "fonts/%s" . | relURL }}" as="font" type="font/woff2" crossorigin />
-        {{- end -}}
-    {{- end }}
-
     {{- partial "style.html" . }}
 
-    {{- /* 字体表异步加载：105 条 @font-face 不再阻塞首绘（swap 下首绘本用回退字体）；
-           无 JS 经 noscript 回退为阻塞加载。 */ -}}
-    {{- $fonts := resources.Get "css/fonts.css" | resources.Minify | resources.Fingerprint -}}
-    <link rel="stylesheet" href="{{ $fonts.RelPermalink }}" integrity="{{ $fonts.Data.Integrity }}" crossorigin="anonymous" media="print" onload="this.media='all'" />
-    <noscript>
-        <link rel="stylesheet" href="{{ $fonts.RelPermalink }}" integrity="{{ $fonts.Data.Integrity }}" crossorigin="anonymous" />
-    </noscript>
-
-    {{- /* hl= 高亮：只对可被 Pagefind 命中的文章注入。 */ -}}
-    {{- if $isPost -}}
-        {{- partial "components/search-highlight-loader.html" . -}}
-    {{- end }}
-
-    {{/* 含 404：主题/导航/搜索 Dialog 在错误页仍可用 */}}
     {{ partial "script.html" . }}
 
-    {{- /* 惰性求值：有 description 的文章不再渲染全文 Summary。 */ -}}
     {{- $description := .Description -}}
     {{- if not $description -}}
         {{- $description = .Summary | plainify | htmlUnescape | strings.TrimSpace -}}
@@ -131,7 +106,8 @@
         <meta name="robots" content="noindex,follow" />
     {{- end }}
 
-    <link rel="icon" type="image/svg+xml" href="{{ "icons/favicon.svg" | relURL }}" />
+    {{- $favicon := resources.Get "icons/favicon.svg" | resources.ExecuteAsTemplate "icons/favicon.svg" . | resources.Fingerprint -}}
+    <link rel="icon" type="image/svg+xml" href="{{ $favicon.RelPermalink }}" />
     <link rel="apple-touch-icon" href="{{ "icons/apple-touch-icon.png" | relURL }}" sizes="180x180" />
 
     {{ with .Site.Home.OutputFormats.Get "RSS" -}}

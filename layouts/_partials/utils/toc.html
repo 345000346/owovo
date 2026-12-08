@@ -1,23 +1,19 @@
-{{/* 目录：有条目时输出；details 折叠（默认展开）+ nav 语义 + toc 类名。 */}}
-{{- $toc := .TableOfContents -}}
+{{/* 目录组件（零内联脚本）：variant=mobile 渲染窄屏折叠 details；variant=desktop 渲染宽屏粘性侧栏。 */}}
+{{- $ := index . "$" -}}
+{{- $variant := .variant | default "desktop" -}}
+{{- $toc := $.TableOfContents -}}
 {{- $hasTOCItems := gt (len (findRE `<li>` $toc)) 0 -}}
 {{- if $hasTOCItems -}}
-    {{- $toc = $toc | replaceRE `<nav id="TableOfContents">` `<nav aria-label="目录">` -}}
-    {{- $toc = $toc | replaceRE `(?s)(<nav aria-label="目录">.*?)(<(ol|ul)>)` `$1<$3 class="toc">` -}}
-    <details class="contents" open>
-        <summary class="contents-title">目录</summary>
+    {{- $navLabel := cond (eq $variant "mobile") "移动端目录" "文章目录导航" -}}
+    {{- $toc = $toc | replaceRE `<nav id="TableOfContents">` (printf `<nav aria-label="%s">` $navLabel) -}}
+    {{- $toc = $toc | replaceRE `(?s)(<nav aria-label="[^"]+">.*?)(<(ol|ul)>)` `$1<$3 class="toc">` -}}
+    {{- if eq $variant "mobile" -}}
+        <details class="toc-mobile">
+            <summary class="toc-mobile-summary">文章目录</summary>
+            {{- $toc | safeHTML -}}
+        </details>
+    {{- else -}}
+        <p class="toc-sidebar-title" aria-hidden="true">目录</p>
         {{- $toc | safeHTML -}}
-    </details>
-    {{- /* 折叠默认态与断点在首帧前对齐：窄屏移除 open，避免移动端冷加载「展开→收起」闪烁
-           （断点读同一 CSS 变量，与 article.js 的运行时折叠同源）。 */ -}}
-    <script>
-        (function () {
-            var s = document.currentScript;
-            if (!s) return;
-            var d = s.previousElementSibling;
-            if (!d || d.tagName !== "DETAILS") return;
-            var bp = getComputedStyle(document.documentElement).getPropertyValue("--toc-side-breakpoint").trim() || "78em";
-            if (!window.matchMedia("(min-width: " + bp + ")").matches) d.removeAttribute("open");
-        })();
-    </script>
+    {{- end -}}
 {{- end -}}

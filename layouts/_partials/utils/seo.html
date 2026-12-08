@@ -1,10 +1,13 @@
-{{- /* SEO：author / OG / Twitter / JSON-LD。dict "$" / description / pageURL / title；404 勿调。 */ -}}
+{{- /* SEO：author / 社交兼容 OG (JPG/PNG + 尺寸) / Twitter / JSON-LD @graph (Person + WebSite + BlogPosting + BreadcrumbList)。 */ -}}
 {{- $ := index . "$" -}}
 {{- $description := .description -}}
 {{- $isPost := partial "utils/is-post.html" $ -}}
 {{- $title := .title | default (partial "utils/title.html" (dict "$" $ "title" $.Title)).rawTitle -}}
 {{- $pageURL := .pageURL | default $.Permalink -}}
 {{- $author := partial "utils/author.html" $ -}}
+{{- $baseURL := "" | absLangURL -}}
+{{- $personID := printf "%s#person" $baseURL -}}
+{{- $websiteID := printf "%s#website" $baseURL -}}
 
 {{- with $author.name -}}
     <meta name="author" content="{{ . }}" />
@@ -15,31 +18,41 @@
     {{- $pubDate = dateFormat "2006-01-02T15:04:05-07:00" $.Date -}}
 {{- end -}}
 
-{{- /* OG/Twitter 图优先级：页级 images → 文章 bundle 内的图片（.Resources 按文件名排序，取其首张，
-       不保证是正文出现的第一张）→ author.avatar 兜底。 */ -}}
-{{- $siteLogo := $.Site.Params.siteLogo | default $.Site.Params.author.avatar -}}
-{{- $images := slice -}}
+{{- /* OG/Twitter 图：转为社交爬虫普遍兼容的 JPG / PNG 并附带宽高与 MIME 类型。 */ -}}
+{{- $ogImages := slice -}}
 {{- $hasContentImage := false -}}
+
 {{- if $.Params.images -}}
     {{- range $.Params.images -}}
-        {{- $images = $images | append (. | absURL) -}}
+        {{- $ogImages = $ogImages | append (dict "url" (. | absURL)) -}}
     {{- end -}}
 {{- else if $isPost -}}
     {{- with $.Resources.ByType "image" -}}
         {{- with index . 0 -}}
-            {{- $ogImage := . -}}
-            {{- /* SVG/ICO/HEIC 不可处理，且 .Width 可能读不到：先按子类型放行再比较宽度。 */ -}}
-            {{- if and (in (slice "jpeg" "png" "webp" "gif" "tiff") $ogImage.MediaType.SubType) (gt $ogImage.Width 1200) -}}
-                {{- $ogImage = $ogImage.Resize "1200x webp q80" -}}
+            {{- $img := . -}}
+            {{- if in (slice "jpeg" "png" "webp" "tiff") $img.MediaType.SubType -}}
+                {{- $targetW := cond (gt $img.Width 1200) 1200 $img.Width -}}
+                {{- if or (gt $img.Width 1200) (in (slice "webp" "tiff") $img.MediaType.SubType) -}}
+                    {{- $img = $img.Resize (printf "%dx jpg q85" $targetW) -}}
+                {{- end -}}
+                {{- $ogImages = slice (dict "url" $img.Permalink "width" $img.Width "height" $img.Height "type" $img.MediaType.Type) -}}
+                {{- $hasContentImage = true -}}
             {{- end -}}
-            {{- $images = slice $ogImage.Permalink -}}
-            {{- $hasContentImage = true -}}
         {{- end -}}
     {{- end -}}
 {{- end -}}
-{{- if not $images -}}
-    {{- with $siteLogo -}}
-        {{- $images = slice (. | absURL) -}}
+
+{{- $avatarOgURL := "" -}}
+{{- with resources.Get "images/avatar.webp" -}}
+    {{- $avatarPng := .Fill "512x512 png" -}}
+    {{- $avatarOgURL = $avatarPng.Permalink -}}
+    {{- if not $ogImages -}}
+        {{- $ogImages = slice (dict "url" $avatarPng.Permalink "width" $avatarPng.Width "height" $avatarPng.Height "type" $avatarPng.MediaType.Type) -}}
+    {{- end -}}
+{{- else -}}
+    {{- $siteLogo := $.Site.Params.siteLogo | default $.Site.Params.author.avatar -}}
+    {{- if and (not $ogImages) $siteLogo -}}
+        {{- $ogImages = slice (dict "url" ($siteLogo | absURL)) -}}
     {{- end -}}
 {{- end -}}
 
@@ -47,107 +60,147 @@
 {{- with $author.copyright -}}
     {{- $license = . | plainify | htmlUnescape | replaceRE `^\[[^\]]+\]\(([^)]+)\)$` `$1` -}}
 {{- end -}}
-{{- $baseURL := "" | absLangURL -}}
-
-{{- $person := dict "@type" "Person" -}}
-{{- with $author.avatar -}}
-    {{- $person = merge $person (dict "image" (. | absURL)) -}}
-{{- end -}}
-{{- with $author.name -}}
-    {{- $person = merge $person (dict "name" .) -}}
-{{- end -}}
-{{- $hasPerson := or $author.name $author.avatar -}}
-
-{{- $publisher := dict "@type" "Organization" "name" $.Site.Title "url" $baseURL -}}
-{{- with $siteLogo -}}
-    {{- $publisher = merge $publisher (dict "logo" (dict "@type" "ImageObject" "url" (. | absURL))) -}}
-{{- end -}}
 
 {{- /* Open Graph */ -}}
 <meta property="og:title" content="{{ $title }}" />
 <meta property="og:description" content="{{ $description }}" />
 <meta property="og:url" content="{{ $pageURL }}" />
 <meta property="og:site_name" content="{{ $.Site.Title }}" />
-{{- /* locale 只有 Locale 一个来源（baseof 的 lang 也用它），不再从 Lang 另派一条链。 */ -}}
 {{- $localeParts := split $.Site.Language.Locale "-" -}}
 {{- $ogLocale := lower (index $localeParts 0) -}}
 {{- if gt (len $localeParts) 1 -}}
     {{- $ogLocale = printf "%s_%s" $ogLocale (upper (index $localeParts 1)) -}}
 {{- end -}}
 <meta property="og:locale" content="{{ $ogLocale }}" />
-{{- range $images -}}
-    <meta property="og:image" content="{{ . }}" />
+{{- range $ogImages -}}
+    <meta property="og:image" content="{{ .url }}" />
     <meta property="og:image:alt" content="{{ $title }}" />
+    {{- with .width }}<meta property="og:image:width" content="{{ . }}" />{{ end -}}
+    {{- with .height }}<meta property="og:image:height" content="{{ . }}" />{{ end -}}
+    {{- with .type }}<meta property="og:image:type" content="{{ . }}" />{{ end -}}
 {{- end -}}
 {{- if $isPost -}}
     <meta property="og:type" content="article" />
     <meta property="article:published_time" content="{{ $pubDate }}" />
     {{- if not $.ExpiryDate.IsZero -}}
         <meta property="article:expiration_time" content="{{ $.ExpiryDate.Format "2006-01-02T15:04:05-07:00" }}" />
-    {{- end }}
+    {{- end -}}
     <meta property="article:section" content="{{ $.Section }}" />
+    {{- range $.GetTerms "tags" -}}
+        <meta property="article:tag" content="{{ .LinkTitle | default .Data.Term }}" />
+    {{- end -}}
 {{- else -}}
     <meta property="og:type" content="website" />
-{{- end }}
+{{- end -}}
 
-{{- /* Twitter Cards：页级 images 或文章正文首图视为大图；站点 logo 兜底（头像）用 summary。 */ -}}
+{{- /* Twitter Cards */ -}}
 {{- if or $.Params.images $hasContentImage -}}
     <meta name="twitter:card" content="summary_large_image" />
 {{- else -}}
     <meta name="twitter:card" content="summary" />
-{{- end }}
+{{- end -}}
 <meta name="twitter:title" content="{{ $title }}" />
 <meta name="twitter:description" content="{{ $description }}" />
-{{- with $images }}
-    <meta name="twitter:image" content="{{ index . 0 }}" />
+{{- with index $ogImages 0 -}}
+    <meta name="twitter:image" content="{{ .url }}" />
     <meta name="twitter:image:alt" content="{{ $title }}" />
-{{- end }}
+{{- end -}}
 
-{{- /* JSON-LD: branch-specific fields, then shared optional tail */ -}}
-{{- $ld := dict
-    "@context" "https://schema.org"
-    "description" $description
--}}
-{{- if $.IsHome -}}
-    {{- /* 分页首页共用同一 WebSite 节点：站点身份不随页码变化，/ 与 /page/2/ 输出一致。 */ -}}
-    {{- $ld = merge $ld (dict
-        "@type" "WebSite"
-        "url" $.Site.Home.Permalink
-        "name" $.Site.Title
-        "description" $.Site.Params.siteDescription
-    ) -}}
-    {{- with $images -}}
-        {{- $ld = merge $ld (dict "image" (index . 0)) -}}
+{{- /* JSON-LD @graph：个人博客以 Person 为主体（附 sameAs），文章页含 keywords 与 BreadcrumbList。 */ -}}
+{{- $sameAs := slice -}}
+{{- with hugo.Data.Socials -}}
+    {{- range (.items | default slice) -}}
+        {{- if or (strings.HasPrefix .url "https://") (strings.HasPrefix .url "http://") -}}
+            {{- $sameAs = $sameAs | append .url -}}
+        {{- end -}}
     {{- end -}}
-{{- else if $isPost -}}
-    {{- $ld = merge $ld (dict
+{{- end -}}
+
+{{- $sitePerson := dict
+    "@type" "Person"
+    "@id" $personID
+    "name" ($.Site.Params.author.name | default $.Site.Title)
+    "url" $baseURL
+-}}
+{{- if $avatarOgURL -}}
+    {{- $sitePerson = merge $sitePerson (dict "image" $avatarOgURL) -}}
+{{- end -}}
+{{- if gt (len $sameAs) 0 -}}
+    {{- $sitePerson = merge $sitePerson (dict "sameAs" $sameAs) -}}
+{{- end -}}
+
+{{- $website := dict
+    "@type" "WebSite"
+    "@id" $websiteID
+    "url" $baseURL
+    "name" $.Site.Title
+    "description" $.Site.Params.siteDescription
+    "inLanguage" $.Site.Language.Locale
+    "publisher" (dict "@id" $personID)
+-}}
+
+{{- $graph := slice $sitePerson $website -}}
+{{- $imageURLs := slice -}}
+{{- range $ogImages -}}
+    {{- $imageURLs = $imageURLs | append .url -}}
+{{- end -}}
+
+{{- if $isPost -}}
+    {{- $postAuthor := dict "@id" $personID -}}
+    {{- if $.Params.author -}}
+        {{- $postAuthor = dict "@type" "Person" "name" $.Params.author -}}
+    {{- end -}}
+    {{- $keywords := slice -}}
+    {{- range $.GetTerms "tags" -}}
+        {{- $keywords = $keywords | append (.LinkTitle | default .Data.Term) -}}
+    {{- end -}}
+    {{- $posting := dict
         "@type" "BlogPosting"
+        "@id" (printf "%s#article" $pageURL)
+        "headline" $title
+        "description" $description
         "datePublished" $pubDate
         "url" $pageURL
-        "headline" $title
         "inLanguage" $.Site.Language.Locale
         "wordCount" $.WordCount
-        "publisher" $publisher
+        "author" $postAuthor
+        "publisher" (dict "@id" $personID)
+        "isPartOf" (dict "@id" $websiteID)
         "mainEntityOfPage" (dict "@type" "WebPage" "@id" $pageURL)
-    ) -}}
-{{- else -}}
-    {{- $ld = merge $ld (dict
+    -}}
+    {{- if gt (len $imageURLs) 0 -}}
+        {{- $posting = merge $posting (dict "image" $imageURLs) -}}
+    {{- end -}}
+    {{- if gt (len $keywords) 0 -}}
+        {{- $posting = merge $posting (dict "keywords" $keywords) -}}
+    {{- end -}}
+    {{- with $license -}}
+        {{- $posting = merge $posting (dict "license" .) -}}
+    {{- end -}}
+    {{- $breadcrumb := dict
+        "@type" "BreadcrumbList"
+        "itemListElement" (slice
+            (dict "@type" "ListItem" "position" 1 "name" "首页" "item" $baseURL)
+            (dict "@type" "ListItem" "position" 2 "name" "文章" "item" ("/archives/" | absLangURL))
+            (dict "@type" "ListItem" "position" 3 "name" $title "item" $pageURL)
+        )
+    -}}
+    {{- $graph = $graph | append $posting $breadcrumb -}}
+{{- else if not $.IsHome -}}
+    {{- $webPage := dict
         "@type" "WebPage"
+        "@id" $pageURL
         "url" $pageURL
         "name" $title
-        "publisher" $publisher
-        "mainEntityOfPage" (dict "@type" "WebPage" "@id" $pageURL)
-    ) -}}
+        "description" $description
+        "inLanguage" $.Site.Language.Locale
+        "isPartOf" (dict "@id" $websiteID)
+    -}}
+    {{- if gt (len $imageURLs) 0 -}}
+        {{- $webPage = merge $webPage (dict "image" $imageURLs) -}}
+    {{- end -}}
+    {{- $graph = $graph | append $webPage -}}
 {{- end -}}
-{{- /* 首页只取首图（单值）；文章与普通页输出全部图（数组）。 */ -}}
-{{- if and $images (not $.IsHome) -}}
-    {{- $ld = merge $ld (dict "image" $images) -}}
-{{- end -}}
-{{- if and $hasPerson (or $.IsHome $isPost) -}}
-    {{- $ld = merge $ld (dict "author" $person) -}}
-{{- end -}}
-{{- with $license -}}
-    {{- $ld = merge $ld (dict "license" .) -}}
-{{- end -}}
-{{- /* jsonify 默认转义 <>&（防 script breakout），返回 template.HTML；safeJS 防 <script> 上下文双重编码。 */ -}}
+
+{{- $ld := dict "@context" "https://schema.org" "@graph" $graph -}}
 <script type="application/ld+json">{{ $ld | jsonify | safeJS }}</script>

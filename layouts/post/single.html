@@ -1,30 +1,49 @@
-{{/* 文章壳：meta、默认 TOC、Pagefind 正文、版权、标签、上下篇。 */}}
+{{/* 文章壳：原 v1 纸面细线单栏居中 + 宽屏右侧边注 TOC（零内联脚本）+ Pagefind 标签筛选与元数据 + 相关阅读。 */}}
 {{ define "main" }}
+    {{- $enableTOC := true -}}
+    {{- if isset .Params "toc" -}}
+        {{- $enableTOC = .Params.toc -}}
+    {{- end -}}
+    {{- $hasTOC := and $enableTOC (gt (len (findRE `<li>` .TableOfContents)) 0) -}}
     <main class="main single" id="main">
-        <div class="main-inner">
-            <article class="post">
-                <h1 class="post-title">{{ (partial "utils/title.html" (dict "$" $ "title" $.Title)).htmlTitle }}</h1>
-                {{ partial "components/post-meta.html" (dict "$" . "isHome" false) }}
-                {{- $enableTOC := true -}}
-                {{- if isset .Params "toc" -}}
-                    {{- $enableTOC = .Params.toc -}}
+        <div class="article-shell{{ if $hasTOC }} has-toc{{ end }}">
+            <article class="article-main" data-pagefind-body>
+                <header class="article-head">
+                    <h1 class="post-title" data-pagefind-meta="title">{{ (partial "utils/title.html" (dict "$" $ "title" $.Title)).htmlTitle }}</h1>
+                    {{ partial "components/post-meta.html" (dict "$" . "isHome" false) }}
+                    {{- range .GetTerms "tags" -}}
+                        <span hidden data-pagefind-filter="标签">{{ .LinkTitle | default .Data.Term }}</span>
+                    {{- end -}}
+                </header>
+
+                {{- if $hasTOC -}}
+                    <div data-pagefind-ignore>
+                        {{ partial "utils/toc.html" (dict "$" . "variant" "mobile") }}
+                    </div>
                 {{- end -}}
-                {{- if $enableTOC -}}
-                    {{- partial "utils/toc.html" . -}}
-                {{- end -}}
+
                 <div
-                    class="post-body"
-                    data-pagefind-body
+                    class="prose"
                     data-copy-label="复制"
                     data-copied-label="已复制"
                     data-copy-failed-label="复制失败"
                 >
                     {{ .Content }}
                 </div>
-                {{ partial "components/post-copyright.html" . }}
+
+                <div class="article-foot" data-pagefind-ignore>
+                    {{ partial "components/post-copyright.html" . }}
+                    {{ partial "components/post-tags.html" . }}
+                    {{ partial "components/related-posts.html" . }}
+                    {{ partial "components/post-nav.html" . }}
+                </div>
             </article>
-            {{ partial "components/post-tags.html" . }}
-            {{ partial "components/post-nav.html" . }}
+
+            {{- if $hasTOC -}}
+                <aside class="toc-sidebar" aria-label="文章目录" data-pagefind-ignore>
+                    {{ partial "utils/toc.html" (dict "$" . "variant" "desktop") }}
+                </aside>
+            {{- end -}}
         </div>
     </main>
 {{ end }}

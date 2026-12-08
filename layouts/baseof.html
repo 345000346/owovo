@@ -1,4 +1,4 @@
-{{/* 全站壳：文章页挂阅读进度与 Pagefind 正文；其它页面整体排除出搜索。 */}}
+{{/* 全站壳：文章页挂阅读进度与灯箱；非文章页整体排除出 Pagefind 索引。 */}}
 {{- $isPost := partial "utils/is-post.html" . -}}
 <!DOCTYPE html>
 <html lang="{{ .Site.Language.Locale }}">
@@ -8,15 +8,27 @@
     <body id="top"{{ if not $isPost }} data-pagefind-ignore{{ end }}>
         <a class="skip-link" href="#main">跳到正文</a>
         {{- if $isPost -}}
-            <progress id="reading-progress" max="100" value="0" aria-label="阅读进度"></progress>
+            <div class="reading-progress-bar" aria-hidden="true"></div>
+            <progress id="reading-progress" class="reading-progress" max="100" value="0" aria-label="阅读进度"></progress>
         {{- end -}}
-        <div class="container">
+        <div class="site-shell">
+            <div id="scroll-sentinel" aria-hidden="true"></div>
             {{ partial "header.html" . }}
             {{ block "main" . }}{{ end }}
             {{ partial "components/back-to-top.html" . }}
             {{ partial "footer.html" . }}
         </div>
-        {{/* 含 404：菜单「搜索」在错误页也可用 */}}
         {{ partial "components/search-dialog.html" . }}
+        {{- if or $isPost .Params.toc -}}
+            <dialog id="image-lightbox" class="image-lightbox" aria-label="查看大图">
+                <div class="lightbox-toolbar">
+                    <span class="lightbox-caption" id="lightbox-caption"></span>
+                    <button type="button" class="search-dialog-close" data-lightbox-close aria-label="关闭大图">关闭</button>
+                </div>
+                <div class="lightbox-stage">
+                    <img class="lightbox-img" id="lightbox-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="" />
+                </div>
+            </dialog>
+        {{- end -}}
     </body>
 </html>

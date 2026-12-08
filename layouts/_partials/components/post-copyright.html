@@ -1,21 +1,25 @@
-{{/* 文末版权：作者 / 链接（转载 source 或本页）/ 许可。 */}}
+{{/* 文末版权说明（<dl> 语义结构）：作者 / 永久链接或转载来源 / 许可协议。 */}}
 {{- $source := .Params.source -}}
 {{- $isHttpSource := and $source (or (strings.HasPrefix $source "https://") (strings.HasPrefix $source "http://")) -}}
 {{- $author := partial "utils/author.html" . -}}
-{{ if or $author.name $isHttpSource }}
-    <ul class="post-copyright">
-        {{ with $author.name }}
-            <li class="copyright-item">
-                <span class="copyright-item-text">作者：</span>{{ . }}
-            </li>
-        {{ end }}
-        {{ if $isHttpSource }}
-            <li class="copyright-item"><span class="copyright-item-text">链接：</span><a href="{{ $source | safeURL }}" target="_blank" rel="external noopener noreferrer">{{ $source }}</a></li>
-        {{ else }}
-            <li class="copyright-item"><span class="copyright-item-text">链接：</span><a href="{{ $.RelPermalink }}">{{ $.Permalink }}</a></li>
-        {{ end }}
-        {{ with $author.copyright }}
-            <li class="copyright-item"><span class="copyright-item-text">许可：</span>{{ . | markdownify }}</li>
-        {{ end }}
-    </ul>
-{{ end }}
+{{- if or $author.name $isHttpSource -}}
+    <aside class="post-copyright" aria-label="版权与出处说明">
+        <dl class="post-copyright-list">
+            {{- with $author.name -}}
+                <dt>作者</dt>
+                <dd>{{ . }}</dd>
+            {{- end -}}
+            {{- if $isHttpSource -}}
+                <dt>转载来源</dt>
+                <dd><a href="{{ $source | safeURL }}" target="_blank" rel="external noopener noreferrer">{{ $source }}</a></dd>
+            {{- else -}}
+                <dt>本文链接</dt>
+                <dd><a href="{{ $.RelPermalink }}">{{ $.Permalink }}</a></dd>
+            {{- end -}}
+            {{- with $author.copyright -}}
+                <dt>版权许可</dt>
+                <dd>{{ . | markdownify }}</dd>
+            {{- end -}}
+        </dl>
+    </aside>
+{{- end -}}

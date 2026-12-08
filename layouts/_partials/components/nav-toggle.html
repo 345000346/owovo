@@ -1,9 +1,13 @@
-{{/* 移动端汉堡与幕布；行为见 navigation.js。 */}}
-<button class="nav-toggle" type="button" aria-label="打开菜单" aria-controls="menu" aria-expanded="false">
-    <span class="nav-toggle-inner" aria-hidden="true">
-        <span></span>
-        <span></span>
-        <span></span>
-    </span>
+{{/* 移动端导航抽屉开关（控制原生 <dialog id="mobile-nav-dialog">）。 */}}
+<button
+    type="button"
+    class="icon-btn nav-toggle"
+    aria-label="打开主导航菜单"
+    aria-haspopup="dialog"
+    aria-controls="mobile-nav-dialog"
+    aria-expanded="false"
+>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
 </button>
-<button class="nav-curtain" type="button" aria-label="关闭菜单" tabindex="-1" hidden></button>

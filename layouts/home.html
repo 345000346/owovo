@@ -1,18 +1,20 @@
-{{/* 首页：首篇为导语式头条，其余为目录式清单；分页。权威完整列表见 /archives/。 */}}
+{{/* 首页：导语 + 无卡片头条 + subgrid 目录式清单 + 三栏纯文字分页。权威完整列表见 /archives/。 */}}
 {{ define "main" }}
     <main class="main" id="main">
         <div class="main-inner">
-            {{ $paginator := partial "utils/home-paginator.html" . }}
-            {{- $firstPage := eq $paginator.PageNumber 1 }}
+            {{- $paginator := partial "utils/home-paginator.html" . -}}
+            {{- $firstPage := eq $paginator.PageNumber 1 -}}
             <h1 class="visually-hidden">{{ (partial "utils/title.html" (dict "$" . "title" .Title "pageNumber" $paginator.PageNumber)).htmlTitle }}</h1>
             {{- if $firstPage -}}
                 <p class="home-intro">{{ .Site.Params.siteDescription }}</p>
-            {{- end }}
-            {{ $pages := $paginator.Pages }}
-            {{ $rows := $pages }}
+            {{- end -}}
+
+            {{- $pages := $paginator.Pages -}}
+            {{- $rows := $pages -}}
+
             {{- if and $firstPage $pages -}}
-                {{ with index $pages 0 }}
-                    <article class="post home-lead">
+                {{- with index $pages 0 -}}
+                    <article class="home-lead">
                         <h2 class="home-lead-title">
                             <a href="{{ .RelPermalink }}">{{ (partial "utils/title.html" (dict "$" . "title" .LinkTitle)).htmlTitle }}</a>
                         </h2>
@@ -22,14 +24,14 @@
                         </p>
                         <a href="{{ .RelPermalink }}" class="home-lead-link">读全文</a>
                     </article>
-                {{ end }}
-                {{ $rows = after 1 $pages }}
-            {{- end }}
-            {{- with $rows }}
-                {{/* 清单是一个网格：日期列宽取本页最长的日期，标题列因此逐行对齐。 */}}
+                {{- end -}}
+                {{- $rows = after 1 $pages -}}
+            {{- end -}}
+
+            {{- with $rows -}}
                 <div class="home-list">
-                    {{ range . }}
-                        <article class="post home-row">
+                    {{- range . -}}
+                        <article class="home-row">
                             <time class="home-row-date" datetime="{{ .Date.Format "2006-01-02T15:04:05-07:00" }}">{{ .Date.Format .Site.Params.postMetaDateFormat }}</time>
                             <h2 class="home-row-title">
                                 <a href="{{ .RelPermalink }}">{{ (partial "utils/title.html" (dict "$" . "title" .LinkTitle)).htmlTitle }}</a>
@@ -38,20 +40,21 @@
                                 {{ .Summary | plainify | htmlUnescape | strings.TrimSpace }}
                             </p>
                         </article>
-                    {{ end }}
+                    {{- end -}}
                 </div>
-            {{- end }}
-            {{ if or $paginator.HasPrev $paginator.HasNext }}
+            {{- end -}}
+
+            {{- if or $paginator.HasPrev $paginator.HasNext -}}
                 <nav class="pagination" aria-label="分页">
-                    {{ if $paginator.HasPrev }}
+                    {{- if $paginator.HasPrev -}}
                         <a class="pagination-prev" href="{{ $paginator.Prev.URL }}" rel="prev">更新的文章</a>
-                    {{ end }}
+                    {{- end -}}
                     <span class="pagination-status">第 {{ $paginator.PageNumber }} 页 / 共 {{ $paginator.TotalPages }} 页</span>
-                    {{ if $paginator.HasNext }}
+                    {{- if $paginator.HasNext -}}
                         <a class="pagination-next" href="{{ $paginator.Next.URL }}" rel="next">更早的文章</a>
-                    {{ end }}
+                    {{- end -}}
                 </nav>
-            {{ end }}
+            {{- end -}}
         </div>
     </main>
 {{ end }}

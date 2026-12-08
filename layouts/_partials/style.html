@@ -1,9 +1,12 @@
-{{/* 主样式：Dart Sass 编译 main.scss → Minify 路径 + Fingerprint。 */}}
-{{- /* 仓库统一使用 Dart Sass，确保本地与 CI 走同一条编译链。 */ -}}
-{{- $options := dict
-    "targetPath" "css/main.min.css"
-    "outputStyle" "compressed"
-    "transpiler" "dartsass"
+{{/* 原生 CSS 管道：按 @layer 顺序合并 assets/css/*.css → Minify → Fingerprint（零 Sass）。 */}}
+{{- $cssFiles := slice
+    (resources.Get "css/00-layers.css")
+    (resources.Get "css/01-tokens.css")
+    (resources.Get "css/02-base.css")
+    (resources.Get "css/03-layout.css")
+    (resources.Get "css/04-components.css")
+    (resources.Get "css/05-prose.css")
+    (resources.Get "css/06-pages.css")
 -}}
-{{- $style := resources.Get "scss/main.scss" | css.Sass $options | resources.Fingerprint -}}
+{{- $style := $cssFiles | resources.Concat "css/main.css" | resources.Minify | resources.Fingerprint -}}
 <link rel="stylesheet" href="{{ $style.RelPermalink }}" integrity="{{ $style.Data.Integrity }}" crossorigin="anonymous" />

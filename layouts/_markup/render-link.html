@@ -1,9 +1,16 @@
-{{/* 外链：target=_blank + rel=external noopener noreferrer（与 smoke 一致）。 */}}
+{{/* 链接渲染钩子：白名单协议 + 排除本站自链，外链加 target=_blank rel=external noopener noreferrer。 */}}
 {{- $href := .Destination -}}
-{{- /* 协议白名单：http(s)/mailto 才 safeURL；其余交给 Hugo urlFilter（javascript: 等被中和为 #ZgotmplZ），相对路径原样。 */ -}}
-{{- $isRemote := or (strings.HasPrefix $href "http://") (strings.HasPrefix $href "https://") -}}
-{{- $trustedHref := or $isRemote (strings.HasPrefix $href "mailto:") -}}
+{{- $isHttp := or (strings.HasPrefix $href "http://") (strings.HasPrefix $href "https://") -}}
+{{- $trustedHref := or $isHttp (strings.HasPrefix $href "mailto:") -}}
+{{- $isExternal := false -}}
+{{- if $isHttp -}}
+    {{- $parsed := urls.Parse $href -}}
+    {{- $siteHost := (urls.Parse .Page.Site.BaseURL).Host -}}
+    {{- if and $parsed.Host (ne (lower $parsed.Host) (lower $siteHost)) -}}
+        {{- $isExternal = true -}}
+    {{- end -}}
+{{- end -}}
 <a href="{{ cond $trustedHref ($href | safeURL) $href }}"
 {{- with .Title }} title="{{ . }}"{{ end -}}
-{{- if $isRemote }} target="_blank" rel="external noopener noreferrer"{{ end -}}
+{{- if $isExternal }} target="_blank" rel="external noopener noreferrer"{{ end -}}
 >{{ .Text | safeHTML }}</a>

@@ -1,10 +1,18 @@
-{{- /* 代码块外壳（复制按钮）；高亮默认见 config/_default/markup.yaml。 */ -}}
+{{/* 代码块外壳（非表格行号 + 头部语言标签与复制按钮 + 键盘横向滚动）。 */}}
 {{- $lang := .Type | default "" -}}
+{{- $displayLang := cond (ne $lang "") $lang "text" -}}
 {{- $result := transform.HighlightCodeBlock . -}}
-{{- /* 复制按钮与行号列不是正文，排除出 Pagefind 索引（lineNumbersInTable: true 下首列 <td class="lntd"> 即整列行号）。 */ -}}
-{{- $code := replace (string $result.Wrapped) `<td class="lntd">` `<td class="lntd" data-pagefind-ignore>` 1 -}}
+{{- /* 行号非正文，全部排除出 Pagefind 索引。 */ -}}
+{{- $code := replace (string $result.Wrapped) `<span class="ln">` `<span class="ln" data-pagefind-ignore>` -}}
 <div class="code-block"{{ with $lang }} data-lang="{{ . }}"{{ end }}>
-    {{ $code | safeHTML }}
-    <button type="button" class="copy-button" data-pagefind-ignore>复制</button>
-    <span class="code-block-status" aria-live="polite" data-pagefind-ignore></span>
+    <div class="code-block-header" data-pagefind-ignore>
+        <span class="code-block-lang">{{ $displayLang }}</span>
+        <div class="code-block-actions">
+            <span class="code-block-status visually-hidden" aria-live="polite"></span>
+            <button type="button" class="copy-button" aria-label="复制代码">复制</button>
+        </div>
+    </div>
+    <div class="code-block-body" tabindex="0" role="region" aria-label="{{ $displayLang }} 代码块">
+        {{ $code | safeHTML }}
+    </div>
 </div>

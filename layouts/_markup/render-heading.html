@@ -1,0 +1,12 @@
+{{/* 标题渲染钩子：H2–H6 自动附带可访问锚点链接（排除出 Pagefind 索引）。 */}}
+<h{{ .Level }} id="{{ .Anchor }}">
+    {{- .Text | safeHTML -}}
+    {{- if ge .Level 2 -}}
+        <a
+            class="heading-anchor"
+            href="#{{ .Anchor }}"
+            aria-label="定位到「{{ .PlainText }}」"
+            data-pagefind-ignore
+        >#</a>
+    {{- end -}}
+</h{{ .Level }}>

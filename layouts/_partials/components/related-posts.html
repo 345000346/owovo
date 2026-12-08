@@ -1,0 +1,15 @@
+{{/* 相关阅读（基于 hugo.yaml related 配置，纸面细线极简清单，无卡片）。 */}}
+{{- $related := .Site.RegularPages.Related . | first 3 -}}
+{{- if $related -}}
+    <section class="related-posts" aria-labelledby="related-posts-heading">
+        <h2 id="related-posts-heading" class="related-posts-heading">相关阅读</h2>
+        <ul class="related-posts-list">
+            {{- range $related -}}
+                <li class="related-posts-item">
+                    <a class="related-posts-link" href="{{ .RelPermalink }}">{{ (partial "utils/title.html" (dict "$" . "title" .LinkTitle)).htmlTitle }}</a>
+                    <time class="related-posts-date" datetime="{{ .Date.Format "2006-01-02T15:04:05-07:00" }}">{{ .Date.Format .Site.Params.postMetaDateFormat }}</time>
+                </li>
+            {{- end -}}
+        </ul>
+    </section>
+{{- end -}}
