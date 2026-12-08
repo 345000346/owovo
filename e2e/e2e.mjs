@@ -1,5 +1,5 @@
 /**
- * 浏览器端到端测试：对 ./public（或 E2E_PUBLIC_DIR）跑真实交互断言。
+ * 浏览器端到端与 WCAG 2.2 AA 无障碍测试：对 ./public（或 E2E_PUBLIC_DIR）跑真实交互断言。
  * 前置：先 `npm run build`（site + search + smoke）。
  *
  * 用法：node e2e/e2e.mjs
@@ -13,6 +13,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, firefox, webkit } from "playwright";
+import AxeBuilder from "@axe-core/playwright";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const publicDir = resolve(root, process.env.E2E_PUBLIC_DIR || "public");
@@ -23,6 +24,7 @@ const MIME = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".xml": "application/xml; charset=utf-8",
+  ".xsl": "application/xslt+xml; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
@@ -31,8 +33,6 @@ const MIME = {
   ".webp": "image/webp",
   ".avif": "image/avif",
   ".gif": "image/gif",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
   ".ico": "image/x-icon",
 };
 
@@ -67,68 +67,52 @@ function startServer() {
     res.writeHead(200, { "content-type": contentType });
     res.end(await readFile(file));
   });
-  return new Promise((resolve) => {
-    server.listen(0, "127.0.0.1", () => resolve(server));
+  return new Promise((resolveServer) => {
+    server.listen(0, "127.0.0.1", () => resolveServer(server));
   });
 }
 
-/** 找一篇带 TOC 的文章，并取一个用于搜索的标题片段。 */
-async function findSamplePost() {
+/** 扫描样本文章：带 TOC 的文章 + 带图片灯箱的文章 + 带代码块的文章。 */
+async function discoverSamples() {
   const dir = join(publicDir, "post");
   const slugs = (await readdir(dir, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort();
+
+  let tocPost = null;
+  let imagePost = null;
+  let codePost = null;
+
   for (const slug of slugs) {
     const html = await readFile(join(dir, slug, "index.html"), "utf8");
-    // TOC 用例只对带目录的文章有意义；样本必须真实含目录，否则该回归被静默跳过。
-    if (!/class="?toc"?/.test(html)) {
-      continue;
-    }
     const title = html.match(/<title>([^<|]+)\s*\|/)?.[1]?.trim();
-    if (title && title.length >= 2) {
-      return { slug, title, url: `/post/${slug}/` };
-    }
-  }
-  throw new Error("public/post 下没有带 TOC 且可用于搜索测试的文章");
-}
-
-/** 复用已运行站点时，从 /archives/ 发现一篇带 TOC 的文章，不再依赖本地 public/。 */
-async function findSamplePostRemote(baseURL) {
-  const res = await fetch(new URL("archives/", baseURL));
-  if (!res.ok) {
-    throw new Error(`无法从 ${new URL("archives/", baseURL).href} 读取归档页（HTTP ${res.status}）`);
-  }
-  const archivesHtml = await res.text();
-  const slugs = [
-    ...new Set(
-      [...archivesHtml.matchAll(/href=(?:"|')?\/post\/([^/"'#?\s]+)\//g)].map(
-        (match) => match[1],
-      ),
-    ),
-  ].sort();
-  for (const slug of slugs) {
-    const postRes = await fetch(new URL(`post/${slug}/`, baseURL));
-    if (!postRes.ok) {
+    if (!title || title.length < 2) {
       continue;
     }
-    const html = await postRes.text();
-    if (!/class="?toc"?/.test(html)) {
-      continue;
+    const info = { slug, title, url: `/post/${slug}/` };
+    if (!tocPost && /class="?toc"?/.test(html)) {
+      tocPost = info;
     }
-    const title = html.match(/<title>([^<|]+)\s*\|/)?.[1]?.trim();
-    if (title && title.length >= 2) {
-      return { slug, title, url: `/post/${slug}/` };
+    if (!imagePost && html.includes("data-lightbox-src")) {
+      imagePost = info;
+    }
+    if (!codePost && html.includes("copy-button")) {
+      codePost = info;
+    }
+    if (tocPost && imagePost && codePost) {
+      break;
     }
   }
-  throw new Error(`${baseURL.href} 下没有带 TOC 且可用于搜索测试的文章`);
+  if (!tocPost) {
+    throw new Error("public/post 下没有带 TOC 且可用于搜索测试的文章");
+  }
+  return { tocPost, imagePost, codePost };
 }
 
 async function launchBrowser() {
   const name = (process.env.E2E_BROWSER || "msedge").toLowerCase();
   const options = { headless: !process.env.HEADED };
-  // 浏览器二进制只由 Playwright 的标准供给机制解析：channel 走系统安装，
-  // engine 走 npx playwright install 缓存。不硬编码任何本机文件系统路径。
   if (name === "msedge") {
     options.channel = "msedge";
     return chromium.launch(options);
@@ -165,89 +149,115 @@ async function main() {
 
   const server = remoteBase ? null : await startServer();
   const baseInput = remoteBase || `http://127.0.0.1:${server.address().port}`;
-  // URL 是层级结构，不是字符串：以带尾斜杠的 base 解析相对路径，
-  // 保证 E2E_BASE_URL 有无尾斜杠、path 有无前导斜杠都得到唯一正确结果。
   const baseURL = new URL(`${baseInput.replace(/\/+$/, "")}/`);
   const url = (path) => new URL(path.replace(/^\/+/, ""), baseURL).href;
+
   let browser;
   try {
-    const sample = remoteBase
-      ? await findSamplePostRemote(baseURL)
-      : await findSamplePost();
+    const samples = await discoverSamples();
+    const sample = samples.tocPost;
     browser = await launchBrowser();
     console.log(`E2E: ${baseURL.href} (${sample.url})`);
 
-    await test("首页加载与基础结构", async () => {
-      const page = await browser.newPage();
+    await test("首页加载、0 字体网络请求与无横向溢出", async () => {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
       const errors = [];
+      const fontRequests = [];
       page.on("pageerror", (error) => errors.push(error.message));
+      page.on("request", (req) => {
+        if (req.resourceType() === "font" || /\.(?:woff2?|ttf|otf)(?:\?|$)/i.test(req.url())) {
+          fontRequests.push(req.url());
+        }
+      });
+
       const response = await page.goto(url("/"), { waitUntil: "networkidle" });
       assert.equal(response.status(), 200);
       assert.equal(await page.locator("h1").count() > 0, true);
+      assert.equal(await page.locator(".home-intro").count(), 1);
+      assert.equal(await page.locator(".home-lead").count(), 1);
       assert.equal(await page.locator("html.js").count(), 1);
       assert.equal(await page.locator("#search-dialog").count(), 1);
       assert.equal(await page.locator("[data-search-trigger]").count() > 0, true);
       assert.equal(await page.locator("#theme-switcher").count(), 1);
+      assert.deepEqual(fontRequests, [], `检测到意外字体请求: ${fontRequests.join(", ")}`);
       assert.deepEqual(errors, []);
+
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      assert.equal(hasOverflow, false, "桌面端首页出现横向溢出");
       await page.close();
     });
 
-    await test("主题切换与 localStorage 持久化", async () => {
+    await test("主题三态切换与 localStorage 持久化", async () => {
       const context = await browser.newContext();
       const page = await context.newPage();
       await page.goto(url("/"), { waitUntil: "networkidle" });
       const initial = await page.locator("html").getAttribute("data-theme-preference");
-      const next = {
-        light: "dark",
-        dark: "system",
-        system: "light",
-      }[initial] || "light";
+      const next = { light: "dark", dark: "system", system: "light" }[initial] || "light";
+
       await page.locator("#theme-switcher").click();
       await page.waitForFunction(
-        (expected) => document.documentElement.dataset.themePreference === expected &&
+        (expected) =>
+          document.documentElement.dataset.themePreference === expected &&
           localStorage.getItem("theme") === expected,
         next,
         { timeout: 10000 },
       );
-      assert.notEqual(next, initial);
       const themeColor = await page.locator('meta[name="theme-color"]').getAttribute("content");
       assert.match(themeColor || "", /^#[0-9a-f]{6}$/i);
+
       await page.reload({ waitUntil: "networkidle" });
       assert.equal(await page.locator("html").getAttribute("data-theme-preference"), next);
       await context.close();
     });
 
-    await test("搜索 Dialog 打开、输入并返回带 hl 的结果", async () => {
+    await test("搜索命令面板打开、返回带 hl 结果、标签筛选与键盘导航", async () => {
       const page = await browser.newPage();
       await page.goto(url("/"), { waitUntil: "networkidle" });
       await page.locator("[data-search-trigger]").first().click();
-      await page.locator(".pagefind-ui__search-input").waitFor({ state: "visible" });
+      await page.locator("#search-input").waitFor({ state: "visible" });
       assert.equal(new URL(page.url()).hash, "#search");
-      await page.locator(".pagefind-ui__search-input").fill(sample.title.slice(0, 4));
-      const result = page.locator(".pagefind-ui__result-link").first();
-      await result.waitFor({ state: "visible", timeout: 10000 });
-      const href = await result.getAttribute("href");
+
+      // 空态展示快捷跳转
+      assert.equal(await page.locator(".search-result-item").count() > 0, true);
+
+      // 输入标题关键词
+      await page.locator("#search-input").fill(sample.title.slice(0, 4));
+      const firstResult = page
+        .locator('#search-results a.search-result-item[data-search-result="post"]')
+        .first();
+      await firstResult.waitFor({ state: "visible", timeout: 10000 });
+      const href = await firstResult.getAttribute("href");
       assert.match(href || "", /[?&]hl=/);
       assert.match(href || "", /\/post\//);
+
+      // 键盘向下切换选中项
+      const firstId = await page.locator("#search-input").getAttribute("aria-activedescendant");
+      assert.ok(firstId, "缺少 aria-activedescendant");
+      await page.keyboard.press("ArrowDown");
+
+      // 标签筛选按钮可见且可点击
+      const filterBtn = page.locator(".search-filter-btn").first();
+      if ((await filterBtn.count()) > 0) {
+        await filterBtn.click();
+        assert.equal(await filterBtn.getAttribute("aria-pressed"), "true");
+      }
+
       await page.locator(".search-dialog-close").click();
       await page.waitForFunction(() => !document.getElementById("search-dialog").open);
       assert.notEqual(new URL(page.url()).hash, "#search");
       await page.close();
     });
 
-    await test("Ctrl+K 快捷打开与 Escape 关闭", async () => {
+    await test("Ctrl+K 快捷打开、Escape 关闭与点击背景关闭", async () => {
       const page = await browser.newPage();
       await page.goto(url("/"), { waitUntil: "networkidle" });
       await page.keyboard.press("Control+k");
       await page.waitForFunction(() => document.getElementById("search-dialog").open);
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => !document.getElementById("search-dialog").open);
-      await page.close();
-    });
 
-    await test("搜索 Dialog 点击背景关闭", async () => {
-      const page = await browser.newPage();
-      await page.goto(url("/"), { waitUntil: "networkidle" });
       await page.keyboard.press("Control+k");
       await page.waitForFunction(() => document.getElementById("search-dialog").open);
       await page.mouse.click(5, 5);
@@ -255,7 +265,7 @@ async function main() {
       await page.close();
     });
 
-    await test("搜索 Dialog 锁住背景滚动", async () => {
+    await test("搜索命令面板锁住背景滚动且零宽度抖动", async () => {
       const page = await browser.newPage({ viewport: { width: 1200, height: 700 } });
       await page.goto(url(sample.url), { waitUntil: "networkidle" });
       await page.evaluate(() => {
@@ -264,7 +274,6 @@ async function main() {
       });
       await page.waitForFunction(() => window.scrollY > 0);
       const scrollBefore = await page.evaluate(() => window.scrollY);
-      assert.equal(scrollBefore > 0, true);
       const widthBefore = await page.evaluate(() => document.documentElement.clientWidth);
 
       await page.keyboard.press("Control+k");
@@ -275,111 +284,170 @@ async function main() {
       );
       assert.equal(await page.evaluate(() => document.documentElement.clientWidth), widthBefore);
 
-      const header = await page.locator(".search-dialog-header").boundingBox();
-      for (const point of [
-        { x: 5, y: 5 },
-        { x: header.x + 20, y: header.y + 20 },
-      ]) {
-        await page.mouse.move(point.x, point.y);
-        await page.mouse.wheel(0, 600);
-        await page.waitForTimeout(100);
-        assert.equal(await page.evaluate(() => window.scrollY), scrollBefore);
-      }
+      await page.mouse.move(5, 5);
+      await page.mouse.wheel(0, 600);
+      await page.waitForTimeout(100);
+      assert.equal(await page.evaluate(() => window.scrollY), scrollBefore);
 
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => !document.getElementById("search-dialog").open);
-      await page.waitForFunction(
-        () => !document.documentElement.classList.contains("search-dialog-open"),
-      );
       assert.equal(await page.evaluate(() => window.scrollY), scrollBefore);
-      assert.equal(
-        await page.evaluate(() => document.documentElement.classList.contains("search-dialog-open")),
-        false,
-      );
       await page.close();
     });
 
-    await test("文章页 ?hl= 高亮命中", async () => {
-      const page = await browser.newPage();
-      const term = encodeURIComponent(sample.title.slice(0, 2));
-      await page.goto(url(`${sample.url}?hl=${term}`), { waitUntil: "networkidle" });
-      await page.locator("mark.search-highlight").first().waitFor({ state: "attached", timeout: 10000 });
-      const count = await page.locator("mark.search-highlight").count();
-      assert.equal(count > 0, true);
-      await page.close();
-    });
-
-    await test("文章页 TOC 与页面导航", async () => {
+    await test("文章页 ?hl= 高亮命中与一键清除", async () => {
       const page = await browser.newPage();
       await page.goto(url(sample.url), { waitUntil: "networkidle" });
-      assert.equal(await page.locator("main h1").count() > 0, true);
-      const toc = page.locator(".contents .toc a[href^='#']").first();
-      await toc.waitFor({ state: "attached" });
-      const anchor = await toc.getAttribute("href");
-      assert.match(anchor || "", /^#/);
-      await page.goto(url("/archives/"), { waitUntil: "networkidle" });
-      assert.match(await page.locator("h1").first().innerText(), /.+/);
-      await page.goto(url("/about/"), { waitUntil: "networkidle" });
-      assert.match(await page.locator("h1").first().innerText(), /.+/);
+      const snippet = await page.evaluate(() => {
+        const p = document.querySelector(".prose p");
+        return (p?.textContent || "").trim().slice(0, 4);
+      });
+      assert.ok(snippet.length >= 2, "样本文章未找到正文段落用于高亮测试");
+
+      await page.goto(url(`${sample.url}?hl=${encodeURIComponent(snippet)}`), {
+        waitUntil: "networkidle",
+      });
+      await page.locator(".search-hit-banner").waitFor({ state: "visible", timeout: 10000 });
+      const hitCount = Number(
+        await page.locator(".prose").getAttribute("data-search-hit-count"),
+      );
+      assert.equal(hitCount > 0, true);
+
+      await page.locator(".search-hit-clear").click();
+      await page.locator(".search-hit-banner").waitFor({ state: "detached" });
+      assert.equal(new URL(page.url()).searchParams.has("hl"), false);
+      await page.close();
+    });
+
+    await test("文章页宽屏 TOC、代码复制、图片灯箱与页面导航", async () => {
+      const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
+      await page.goto(url(sample.url), { waitUntil: "networkidle" });
+      assert.equal(await page.locator("main h1").count(), 1);
+      const desktopTocLink = page.locator(".toc-sidebar .toc a[href^='#']").first();
+      await desktopTocLink.waitFor({ state: "visible" });
+      assert.match((await desktopTocLink.getAttribute("href")) || "", /^#/);
+
+      if (samples.codePost) {
+        await page.goto(url(samples.codePost.url), { waitUntil: "networkidle" });
+        assert.equal(await page.locator(".code-block .copy-button").count() > 0, true);
+        assert.equal(await page.locator("table.lntable").count(), 0);
+      }
+
+      if (samples.imagePost) {
+        await page.goto(url(samples.imagePost.url), { waitUntil: "networkidle" });
+        const img = page.locator(".prose img[data-lightbox-src]").first();
+        await img.scrollIntoViewIfNeeded();
+        await img.click();
+        await page.waitForFunction(() => document.getElementById("image-lightbox").open);
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(() => !document.getElementById("image-lightbox").open);
+      }
+
+      for (const path of ["/archives/", "/tags/", "/about/", "/ideas/"]) {
+        const res = await page.goto(url(path), { waitUntil: "networkidle" });
+        assert.equal(res.status(), 200);
+        assert.match(await page.locator("h1").first().innerText(), /.+/);
+      }
       await page.close();
     });
 
     await test("阅读进度与回到顶部", async () => {
       const page = await browser.newPage({ viewport: { width: 1200, height: 700 } });
       await page.goto(url(sample.url), { waitUntil: "networkidle" });
-      const progress = page.locator("#reading-progress");
-      assert.equal(await progress.count(), 1);
-      const backToTop = page.locator("#back-to-top");
-      assert.equal(await backToTop.count(), 1);
+      assert.equal(await page.locator("#reading-progress").count(), 1);
+      assert.equal(await page.locator("#back-to-top").count(), 1);
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await page.waitForFunction(() => {
         const el = document.getElementById("reading-progress");
         return el instanceof HTMLProgressElement && el.value > 0;
       });
-      await page.waitForFunction(() => document.getElementById("back-to-top").classList.contains("show"));
+      await page.waitForFunction(() =>
+        document.getElementById("back-to-top").classList.contains("show"),
+      );
       await page.close();
     });
 
-    await test("移动端导航开合", async () => {
-      const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+    await test("移动端原生 Dialog 抽屉导航开合与长菜单滚动", async () => {
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 600 },
+        isMobile: true,
+      });
       await page.goto(url("/"), { waitUntil: "networkidle" });
-      const toggle = page.locator(".nav-toggle");
-      await toggle.click();
-      await page.waitForFunction(() =>
-        document.querySelector(".nav-toggle").getAttribute("aria-expanded") === "true");
-      assert.equal(await page.evaluate(() => document.querySelector("main").inert), true);
-      await toggle.click();
-      await page.waitForFunction(() =>
-        document.querySelector(".nav-toggle").getAttribute("aria-expanded") === "false");
-      assert.equal(await page.evaluate(() => document.querySelector("main").inert), false);
-      await page.close();
-    });
+      const hasMobileOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      assert.equal(hasMobileOverflow, false, "移动端首页出现横向溢出");
 
-    await test("移动端长菜单可滚动", async () => {
-      const page = await browser.newPage({ viewport: { width: 390, height: 500 } });
-      await page.goto(url("/"), { waitUntil: "networkidle" });
       await page.evaluate(() => {
-        const menu = document.querySelector(".menu");
-        for (let index = 0; index < 60; index += 1) {
+        const menu = document.querySelector(".mobile-menu");
+        for (let index = 0; index < 40; index += 1) {
           const item = document.createElement("li");
           item.className = "menu-item";
-          item.innerHTML = `<a href="#">额外菜单 ${index}</a>`;
+          item.innerHTML = `<a class="menu-link" href="#">额外菜单 ${index}</a>`;
           menu.append(item);
         }
       });
-      await page.locator(".nav-toggle").click();
-      await page.waitForFunction(() => {
-        const nav = document.querySelector(".nav");
-        return nav.getBoundingClientRect().height > 150 &&
-          nav.scrollHeight > nav.clientHeight;
+
+      const toggle = page.locator(".nav-toggle");
+      await toggle.click();
+      await page.waitForFunction(() => document.getElementById("mobile-nav-dialog").open);
+      assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+
+      const canScroll = await page.evaluate(() => {
+        const body = document.querySelector(".mobile-nav-body");
+        body.scrollTop = 200;
+        return body.scrollTop > 0;
       });
-      const before = await page.evaluate(() => document.querySelector(".nav").scrollTop);
-      await page.mouse.move(195, 200);
-      await page.mouse.wheel(0, 400);
-      await page.waitForTimeout(150);
-      const after = await page.evaluate(() => document.querySelector(".nav").scrollTop);
-      assert.equal(after > before, true);
+      assert.equal(canScroll, true);
+
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(
+        () =>
+          !document.getElementById("mobile-nav-dialog").open &&
+          document.querySelector(".nav-toggle")?.getAttribute("aria-expanded") === "false",
+      );
+      assert.equal(await toggle.getAttribute("aria-expanded"), "false");
       await page.close();
+    });
+
+    await test("无 JS 优雅降级：导航与文章正文完整可读", async () => {
+      const context = await browser.newContext({
+        javaScriptEnabled: false,
+        viewport: { width: 390, height: 844 },
+      });
+      const page = await context.newPage();
+      await page.goto(url("/"), { waitUntil: "domcontentloaded" });
+      assert.equal(await page.locator(".site-nav .menu-link").first().isVisible(), true);
+      await page.goto(url(sample.url), { waitUntil: "domcontentloaded" });
+      assert.equal(await page.locator(".prose").isVisible(), true);
+      await context.close();
+    });
+
+    await test("WCAG 2.2 AA 自动无障碍扫描（明/暗双模式关键页面）", async () => {
+      const paths = ["/", sample.url, "/archives/", "/tags/", "/about/"];
+      for (const theme of ["light", "dark"]) {
+        const context = await browser.newContext({
+          viewport: { width: 1280, height: 860 },
+          colorScheme: theme,
+        });
+        const page = await context.newPage();
+        for (const path of paths) {
+          await page.goto(url(path), { waitUntil: "networkidle" });
+          const scan = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+            .analyze();
+          if (scan.violations.length > 0) {
+            const summary = scan.violations
+              .map(
+                (v) =>
+                  `[${v.id}] ${v.help} (${v.nodes.length} nodes: ${v.nodes[0]?.target?.join(" ")})`,
+              )
+              .join("; ");
+            assert.fail(`Axe WCAG 违规 (${theme} ${path}): ${summary}`);
+          }
+        }
+        await context.close();
+      }
     });
   } finally {
     await browser?.close();

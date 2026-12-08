@@ -133,7 +133,15 @@ function assertJsonLdSafe(html, rel) {
       const parsed = JSON.parse(text);
       assert(
         typeof parsed === "object" && parsed !== null && !Array.isArray(parsed),
-        `${label} JSON-LD must parse to a non-null object (double-encoded JSON produces a string)`,
+        `${label} JSON-LD must parse to a non-null object`,
+      );
+      assert(
+        Array.isArray(parsed["@graph"]) && parsed["@graph"].length > 0,
+        `${label} JSON-LD must use @graph`,
+      );
+      assert(
+        !parsed["@graph"].some((node) => node?.["@type"] === "Organization"),
+        `${label} JSON-LD personal blog must use Person publisher, not Organization`,
       );
     } catch (error) {
       assert(false, `${label} JSON-LD is not valid JSON: ${error.message}`);
@@ -146,7 +154,12 @@ function isArticleHtml(rel) {
   return /^post\/[^/]+\/index\.html$/.test(rel);
 }
 
-/** post/<dir>/index.html 的相对路径，按目录名排序（抽样不依赖 readdir 顺序）。 */
+/** @param {string} rel */
+function isStandaloneLovePage(rel) {
+  return rel === "love.html" || rel.startsWith("love/");
+}
+
+/** post/<dir>/index.html 的相对路径，按目录名排序。 */
 async function listPostHtml() {
   let entries;
   try {
@@ -167,23 +180,6 @@ async function listPostHtml() {
   return rels;
 }
 
-/** 任选一篇 post 的 index.html 做抽样检查。 */
-async function findSamplePostHtml() {
-  const rels = await listPostHtml();
-  return rels[0] ?? null;
-}
-
-// 找到第一篇文章 HTML 里真正带 TOC 的那一篇（toc: false 的文章没有内联断点脚本）。
-async function findPostHtmlWithToc() {
-  for (const rel of await listPostHtml()) {
-    const html = await readPublic(rel);
-    if (/class="?contents"?/.test(html)) {
-      return rel;
-    }
-  }
-  return null;
-}
-
 async function main() {
   console.log(`smoke-public: checking ${publicDir}`);
 
@@ -200,25 +196,38 @@ async function main() {
     "404.html",
     "robots.txt",
     "sitemap.xml",
+    "rss.xml",
+    "rss.xsl",
     "CNAME",
   ]) {
     assert(await exists(rel), `${rel} missing under ${publicDir}`);
   }
   exitIfFailed();
 
-  // Pages 自定义域名依赖 static/CNAME；被删时站点仍可构建，但正式域名会失效。
+  // 自定义域名
   const cname = (await readPublic("CNAME")).trim();
   assert(
     cname === "owovo.xyz",
     `CNAME must contain owovo.xyz (got ${JSON.stringify(cname)})`,
   );
 
+  // 0 字体负载断言
+  assert(
+    !(await exists("fonts")),
+    "public/fonts/ must not exist under zero-webfont policy",
+  );
+  const fontsCss = await findFirstFile(
+    publicPath("css"),
+    (n) => n.startsWith("fonts.") && n.endsWith(".css"),
+  );
+  assert(!fontsCss, "css/fonts.*.css must not exist under zero-webfont policy");
+
   // robots.txt（production：Allow + Sitemap 主机）
   const robots = await readPublic("robots.txt");
   assert(
     /^\s*Allow:\s*\/\s*$/m.test(robots) &&
       !/^\s*Disallow:\s*\/\s*$/m.test(robots),
-    "robots.txt must Allow: / in production builds (got whole-site Disallow or missing Allow)",
+    "robots.txt must Allow: / in production builds",
   );
   assert(
     robots.includes(`Sitemap: ${siteHost}/sitemap.xml`),
@@ -233,7 +242,7 @@ async function main() {
   );
   assert(
     !/\/post\/?<\/loc>/.test(sitemap),
-    "sitemap.xml must not list section root /post/ (section output disabled; use /archives/)",
+    "sitemap.xml must not list section root /post/",
   );
   assert(
     sitemap.includes(`${siteHost}/archives/`),
@@ -248,22 +257,19 @@ async function main() {
     "sitemap.xml must not list removed /categories/ taxonomy",
   );
 
-  // /post/ 根不再生成；文章实体仍使用 /post/<dir>/。
-  const postRootRel = "post/index.html";
-  assert(!(await exists(postRootRel)), `${postRootRel} must not exist`);
+  // /post/ 根不生成
+  assert(!(await exists("post/index.html")), "post/index.html must not exist");
 
-  // 首页（无 livereload；主题色 / skip-link / SRI / 字体 preload / 搜索）
+  // 首页断言
   const indexHtml = await readPublic("index.html");
   assert(
     !indexHtml.includes("livereload"),
-    "index.html must not contain livereload (stop `hugo server` before build; it rewrites public/)",
+    "index.html must not contain livereload (stop `hugo server` before build)",
   );
   assert(
-    indexHtml.includes('name="theme-color"') ||
-      indexHtml.includes("name=theme-color"),
+    /name="?theme-color"?/.test(indexHtml),
     "index.html missing theme-color meta",
   );
-  // Hugo --minify 可能去掉属性引号：class=skip-link href=#main
   assert(
     /class="?skip-link"?/.test(indexHtml) && /href="?#main"?/.test(indexHtml),
     "index.html missing skip link to #main",
@@ -278,27 +284,16 @@ async function main() {
   );
   assert(
     !indexHtml.includes("localhost:"),
-    "index.html must not embed localhost URLs (non-production baseURL)",
+    "index.html must not embed localhost URLs",
   );
   assert(
-    /rel="?preload"?/.test(indexHtml) &&
-      /as="?font"?/.test(indexHtml) &&
-      /fonts\/noto-serif-sc-latin-/.test(indexHtml),
-    "index.html missing latin font preload (run sync:fonts before build)",
-  );
-  const cjkPreloaded = new Set(
-    [...indexHtml.matchAll(/fonts\/noto-serif-sc-(11[6789])-/g)].map(
-      (match) => match[1],
-    ),
-  );
-  assert(
-    cjkPreloaded.size === 4,
-    `index.html must preload all four whitelisted CJK subsets (116/117/118/119), got ${[...cjkPreloaded].sort().join("/") || "none"}`,
+    !/as="?font"?/i.test(indexHtml),
+    "index.html must not preload web fonts under zero-webfont policy",
   );
   assert(
     /id="?search-dialog"?/.test(indexHtml) &&
       /data-search-trigger/.test(indexHtml),
-    "index.html missing search dialog or menu trigger",
+    "index.html missing search dialog or trigger",
   );
   assert(/<h1(?:\s|>)/i.test(indexHtml), "index.html must contain an h1");
   assert(
@@ -311,7 +306,7 @@ async function main() {
   );
   assertJsonLdSafe(indexHtml, "index.html");
 
-  // 首页分页必须使用当前页 URL 和页码，避免 canonical / OG 折叠回首页。
+  // 首页分页 canonical / og:url
   for (let pageNumber = 2; ; pageNumber += 1) {
     const rel = `page/${pageNumber}/index.html`;
     if (!(await exists(rel))) {
@@ -337,92 +332,50 @@ async function main() {
     );
   }
 
-  // 404（有搜索 Dialog，无 ?hl= 配置）；缺失已在基础产物清单显式失败。
+  // 404（含搜索弹窗与脚本）
   const notFound = await readPublic("404.html");
   assert(
     /id="?search-dialog"?/.test(notFound) &&
       /data-search-trigger/.test(notFound) &&
-      /search-dialog\.min\./.test(notFound),
+      /search-dialog\./.test(notFound),
     "404.html must include search dialog, trigger, and search-dialog script",
   );
-  assert(
-    !/id="?search-highlight-config"?/.test(notFound),
-    "404.html should not include search-highlight-config",
-  );
 
-  // 样式产物
+  // 原生 CSS 产物断言
   const cssDir = publicPath("css");
-  const mainCss = await findFirstFile(cssDir, (n) => n.startsWith("main."));
-  const fontsCss = await findFirstFile(
+  const mainCss = await findFirstFile(
     cssDir,
-    (n) => n.startsWith("fonts.") && n.endsWith(".css"),
+    (n) => n.startsWith("main.") && n.endsWith(".css"),
   );
   assert(mainCss, "css/main.*.css missing");
-  assert(fontsCss, "css/fonts.*.css missing");
-  if (fontsCss) {
-    const fonts = await readFile(fontsCss, "utf8");
-    assert(
-      fonts.includes("font-display"),
-      "fonts CSS missing font-display (expect swap)",
-    );
-  }
   if (mainCss) {
     const css = await readFile(mainCss, "utf8");
+    assert(css.includes("@layer"), "main CSS must use native @layer");
     assert(
-      css.includes(".js .nav{") &&
-        css.includes(":root:not(.js) .header{position:static}"),
-      "main CSS must keep mobile navigation visible when JavaScript is unavailable",
+      css.includes("light-dark("),
+      "main CSS must use light-dark() design tokens",
     );
-    // 短于视口一屏的页面（标签页、想法页等）没有滚动条；不预留竖槽时，整站会
-    // 在它们与长页面之间横向移动半个滚动条宽。
     assert(
       /scrollbar-gutter:\s*stable/.test(css),
-      "main CSS must reserve the scrollbar gutter (html { scrollbar-gutter: stable }); without it short pages shift the whole layout sideways",
+      "main CSS must reserve scrollbar gutter (scrollbar-gutter: stable)",
     );
-    // 跨文件契约数字（改动须三处同步：SCSS token ↔ JS 回退 ↔ 此处断言）：
-    // 导航断点 --max-width(846px)、TOC 悬浮/折叠断点 78em、导航过渡 $duration 0.35s。
     assert(
-      /--max-width:\s*846px/.test(css) &&
-        /--toc-side-breakpoint:\s*78em/.test(css) &&
-        /\(min-width:\s*78em\)/.test(css),
-      "main CSS contract literals drifted (--max-width: 846px / --toc-side-breakpoint: 78em / min-width: 78em)",
+      css.includes(":root:not(.js)") && css.includes(".js .site-nav"),
+      "main CSS must preserve no-JS navigation fallback",
     );
-    // $duration 的落点是过渡时长；minifier 会去掉前导 0（.35s）。
-    assert(
-      /(?:^|[^\d.])0?\.35s(?![\d.])/.test(css),
-      "main CSS transition duration drifted (SCSS $duration must stay 0.35s and stay below the 600ms nav close fallback)",
-    );
-    // JS 侧：site.js（concat）持导航关闭兜底；article.js（独立模块）持 TOC 断点回退。
-    const siteJs = await findFirstFile(publicPath("js"), (n) =>
-      n.startsWith("site."),
-    );
-    const articleJs = await findFirstFile(publicPath("js"), (n) =>
-      n.startsWith("article."),
-    );
-    assert(siteJs, "js/site.*.js missing");
-    assert(articleJs, "js/article.*.js missing");
-    if (siteJs) {
-      const js = await readFile(siteJs, "utf8");
-      // navigation.js：关闭定时器 600ms（≥ SCSS $duration 0.35s）与 --max-width 回退值。
-      assert(
-        js.includes(", 600)") || js.includes(",600)"),
-        "site JS contract literal drifted (nav close fallback must stay 600ms, >= SCSS $duration 0.35s)",
-      );
-      assert(
-        js.includes("846px"),
-        "site JS contract literal drifted (nav --max-width fallback must stay 846px, synced with $maxWidth)",
-      );
-    }
-    if (articleJs) {
-      const js = await readFile(articleJs, "utf8");
-      assert(
-        js.includes("78em") && js.includes("--toc-side-breakpoint"),
-        "article JS contract literals drifted (TOC breakpoint fallback 78em read from --toc-side-breakpoint)",
-      );
-    }
   }
 
-  // 标签页使用中文标题和标签专属描述。
+  // js.Build 产物断言
+  const jsDir = publicPath("js");
+  for (const prefix of ["site.", "search-dialog.", "article."]) {
+    const found = await findFirstFile(
+      jsDir,
+      (n) => n.startsWith(prefix) && n.endsWith(".js"),
+    );
+    assert(found, `js/${prefix}*.js missing`);
+  }
+
+  // 标签页断言
   let tagEntries = [];
   try {
     tagEntries = await readdir(publicPath("tags"), { withFileTypes: true });
@@ -455,9 +408,16 @@ async function main() {
     );
   }
 
-  // RSS 版权必须是纯文本，不能泄露 Markdown 链接语法。
-  assert(await exists("rss.xml"), "rss.xml missing (home RSS output is required)");
+  // RSS 断言（全文 content:encoded + XSL 美化 + 仅文章）
   const rss = await readPublic("rss.xml");
+  assert(
+    rss.includes('xml-stylesheet type="text/xsl" href="/rss.xsl"'),
+    "rss.xml must link /rss.xsl stylesheet",
+  );
+  assert(
+    rss.includes("<content:encoded>"),
+    "rss.xml must include <content:encoded> full content",
+  );
   assert(
     !/<copyright>\[[^\]]+\]\([^)]+\)<\/copyright>/.test(rss),
     "rss.xml copyright must not contain raw Markdown link syntax",
@@ -465,19 +425,18 @@ async function main() {
   const rssLinks = [...rss.matchAll(/<item>[\s\S]*?<link>([^<]+)<\/link>/g)].map(
     (match) => match[1],
   );
-  // services.rss.limit 封顶 20，但不要求文章至少 20 篇。
-  const postHtmlCount = (await listPostHtml()).length;
-  const expectedRssCount = Math.min(20, postHtmlCount);
+  const postRels = await listPostHtml();
+  const expectedRssCount = Math.min(20, postRels.length);
   assert(
     rssLinks.length === expectedRssCount,
-    `rss.xml must list the newest ${expectedRssCount} posts (min of services.rss.limit and post count), got ${rssLinks.length}`,
+    `rss.xml must list ${expectedRssCount} posts, got ${rssLinks.length}`,
   );
   assert(
     rssLinks.every((link) => /\/post\/[^/]+\/$/.test(link)),
     "rss.xml items must point at post pages only",
   );
 
-  // Pagefind
+  // Pagefind Core API
   assert(
     await exists("pagefind/pagefind.js"),
     "pagefind/pagefind.js missing (run build:search)",
@@ -487,12 +446,14 @@ async function main() {
     "pagefind/pagefind-entry.json missing",
   );
 
-  // Pagefind 范围：每篇文章必须提供唯一正文标记，其它生成 HTML 必须整体排除。
+  // 全站 HTML 扫描：Pagefind 范围、CSP 卫生、SEO、AVIF/WebP、外链与红线
   const htmlFiles = (await listFiles(publicDir)).filter((file) =>
     file.endsWith(".html"),
   );
   let articleHtmlCount = 0;
   let bundleOgImageCount = 0;
+  let avifPostCount = 0;
+
   for (const file of htmlFiles) {
     const rel = relative(publicDir, file).replaceAll("\\", "/");
     const html = await readFile(file, "utf8");
@@ -500,6 +461,7 @@ async function main() {
     const isRedirect = /<meta\b[^>]*http-equiv=(?:"refresh"|'refresh'|refresh)/i.test(
       html,
     );
+
     if (html.includes("<main") && !isRedirect) {
       assert(/<h1(?:\s|>)/i.test(html), `${rel} must contain an h1`);
     }
@@ -510,8 +472,16 @@ async function main() {
     );
     assert(
       !html.includes("ZgotmplZ"),
-      `${rel} contains ZgotmplZ (a content link scheme was filtered; use http/https/mailto)`,
+      `${rel} contains ZgotmplZ (a content link scheme was filtered)`,
     );
+
+    if (!isStandaloneLovePage(rel)) {
+      assert(
+        !/\son(?:load|click|error)=/i.test(html),
+        `${rel} must not contain inline event handlers (strict CSP hygiene)`,
+      );
+    }
+
     if (isArticleHtml(rel)) {
       articleHtmlCount += 1;
       assert(
@@ -528,11 +498,20 @@ async function main() {
         `${rel} canonical must match its bundle directory`,
       );
       assertJsonLdSafe(html, rel);
-      // og:image 三级兜底（页级 images / 文章 bundle 首图 / author.avatar）必须至少落一级，
-      // 且落下的值必须是本博客可访问的绝对图片 URL（audit 曾出现 markdown 路径混入）。
+
       const ogImageUrl = getTagAttribute(
         html,
         /<meta\b[^>]*\bproperty=(?:"og:image"|'og:image'|og:image(?=[\s/>]))[^>]*>/i,
+        "content",
+      );
+      const ogImageWidth = getTagAttribute(
+        html,
+        /<meta\b[^>]*\bproperty=(?:"og:image:width"|'og:image:width'|og:image:width(?=[\s/>]))[^>]*>/i,
+        "content",
+      );
+      const ogImageHeight = getTagAttribute(
+        html,
+        /<meta\b[^>]*\bproperty=(?:"og:image:height"|'og:image:height'|og:image:height(?=[\s/>]))[^>]*>/i,
         "content",
       );
       assert(ogImageUrl, `post page missing og:image: ${rel}`);
@@ -542,23 +521,41 @@ async function main() {
           `og:image must be an absolute URL: ${rel} -> ${ogImageUrl}`,
         );
         assert(
-          /\.(?:avif|gif|jpe?g|png|svg|webp)(?:[?#]|$)/i.test(ogImageUrl),
-          `og:image must point at an image file: ${rel} -> ${ogImageUrl}`,
+          /\.(?:jpe?g|png)(?:[?#]|$)/i.test(ogImageUrl),
+          `og:image must use social-crawler-compatible JPG/PNG: ${rel} -> ${ogImageUrl}`,
+        );
+        assert(
+          Boolean(ogImageWidth) && Boolean(ogImageHeight),
+          `og:image must include width and height metadata: ${rel}`,
         );
         if (ogImageUrl.startsWith(`${siteHost}/${rel.replace(/index\.html$/, "")}`)) {
           bundleOgImageCount += 1;
         }
       }
-      // 外链 render hook：每个 target=_blank 的锚都必须带 rel=noopener。
+
+      if (
+        /type="?image\/avif"?/i.test(html) &&
+        /type="?image\/webp"?/i.test(html)
+      ) {
+        avifPostCount += 1;
+      }
+
+      // 外链 render hook：target=_blank 必带 rel=noopener 且不得指向本站域名
       const blankLinks = html.match(/<a\b[^>]*target="?_blank"?[^>]*>/gi) || [];
       for (const tag of blankLinks) {
         assert(
           /rel="?[^"]*noopener/i.test(tag),
           `external link with target=_blank must carry rel=noopener: ${rel} -> ${tag.slice(0, 120)}`,
         );
+        const href = getAttribute(tag, "href") || "";
+        assert(
+          !href.startsWith(siteHost),
+          `same-origin link must not open in _blank: ${rel} -> ${href}`,
+        );
       }
       continue;
     }
+
     assert(
       bodyMarkers.length === 0,
       `${rel} must not contain data-pagefind-body (Pagefind indexes articles only)`,
@@ -570,42 +567,37 @@ async function main() {
       );
     }
   }
+
   assert(articleHtmlCount > 0, "no article HTML found for Pagefind scope check");
   assert(
     bundleOgImageCount > 0,
     "at least one post with bundle images must resolve og:image to its own bundle image",
   );
+  assert(
+    avifPostCount > 0,
+    "at least one post with bundle images must output both AVIF and WebP sources",
+  );
 
-  // 文章抽样（搜索 Dialog / ?hl= / 全站 RSS 发现 / TOC 断点回退）
-  const postRel = await findSamplePostHtml();
-  if (!postRel) {
+  // 文章抽样检查
+  const sampleRel = postRels[0];
+  if (!sampleRel) {
     failures.push("no post/*/index.html found to spot-check");
   } else {
-    const postHtml = await readPublic(postRel);
+    const postHtml = await readPublic(sampleRel);
     assert(
       /id="?search-dialog"?/.test(postHtml),
-      `post page missing search dialog: ${postRel}`,
-    );
-    assert(
-      /id="?search-highlight-config"?/.test(postHtml),
-      `post page missing search-highlight-config (hl= loader): ${postRel}`,
+      `post page missing search dialog: ${sampleRel}`,
     );
     assert(
       /<link\b[^>]*\btype=(?:"application\/rss\+xml"|'application\/rss\+xml'|application\/rss\+xml(?=[\s/>]))[^>]*>/i.test(
         postHtml,
       ),
-      `post page missing RSS alternate link: ${postRel}`,
+      `post page missing RSS alternate link: ${sampleRel}`,
     );
-    // TOC 内联脚本自带断点回退，须与 SCSS token / article.js 同值（只查真正输出目录的文章）。
-    const tocPost = await findPostHtmlWithToc();
-    assert(tocPost, "no post/*/index.html with TOC found to verify the 78em template fallback");
-    if (tocPost) {
-      const tocHtml = await readPublic(tocPost);
-      assert(
-        tocHtml.includes("78em"),
-        `TOC fallback breakpoint drifted from 78em: ${tocPost}`,
-      );
-    }
+    assert(
+      !/<table\b[^>]*class="?lntable"?/i.test(postHtml),
+      `post page must not use legacy table-based code line numbers: ${sampleRel}`,
+    );
   }
 
   exitIfFailed();
