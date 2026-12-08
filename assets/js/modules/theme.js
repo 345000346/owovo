@@ -105,6 +105,8 @@ function setTransitionOrigin(button, event) {
   rootStyle.setProperty("--vt-r", `${Math.ceil(radius)}px`);
 }
 
+let activeTransition = null;
+
 function runWithTransition(updateFn, button, event) {
   if (
     prefersReducedMotion() ||
@@ -113,15 +115,34 @@ function runWithTransition(updateFn, button, event) {
     updateFn();
     return;
   }
+  if (activeTransition && typeof activeTransition.skipTransition === "function") {
+    try {
+      activeTransition.skipTransition();
+    } catch {
+      // 忽略已结束的过渡
+    }
+  }
   setTransitionOrigin(button, event);
   try {
-    document.startViewTransition({
+    const transition = document.startViewTransition({
       update: updateFn,
       types: ["theme-toggle"],
     });
+    activeTransition = transition;
+    transition.finished.finally(() => {
+      if (activeTransition === transition) {
+        activeTransition = null;
+      }
+    });
   } catch {
     try {
-      document.startViewTransition(updateFn);
+      const transition = document.startViewTransition(updateFn);
+      activeTransition = transition;
+      transition.finished.finally(() => {
+        if (activeTransition === transition) {
+          activeTransition = null;
+        }
+      });
     } catch {
       updateFn();
     }
@@ -130,21 +151,19 @@ function runWithTransition(updateFn, button, event) {
 
 export function initTheme() {
   const buttons = [...document.querySelectorAll("[data-theme-switcher]")];
-  const current = readPreference();
-  applyTheme(current, buttons);
+  let currentPreference = readPreference();
+  applyTheme(currentPreference, buttons);
 
   for (const button of buttons) {
     button.addEventListener("click", (event) => {
-      const prevPreference = normalizePreference(
-        document.documentElement.getAttribute("data-theme-preference"),
-      );
-      const nextPreference = NEXT_PREFERENCE[prevPreference] || "light";
-      const prevTheme = document.documentElement.getAttribute("data-theme");
+      const prevTheme = resolveTheme(currentPreference);
+      const nextPreference = NEXT_PREFERENCE[currentPreference] || "light";
       const nextTheme = resolveTheme(nextPreference);
+      currentPreference = nextPreference;
+      savePreference(nextPreference);
 
       const commit = () => {
-        applyTheme(nextPreference, buttons);
-        savePreference(nextPreference);
+        applyTheme(currentPreference, buttons);
       };
 
       if (prevTheme !== nextTheme) {
@@ -158,7 +177,7 @@ export function initTheme() {
   if (typeof window.matchMedia === "function") {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     media.addEventListener("change", () => {
-      if (readPreference() === "system") {
+      if (currentPreference === "system") {
         applyTheme("system", buttons);
       }
     });
@@ -166,7 +185,8 @@ export function initTheme() {
 
   window.addEventListener("storage", (event) => {
     if (event.key === STORAGE_KEY) {
-      applyTheme(readPreference(), buttons);
+      currentPreference = readPreference();
+      applyTheme(currentPreference, buttons);
     }
   });
 }
