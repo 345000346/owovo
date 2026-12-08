@@ -153,6 +153,86 @@
       transition-duration: 0.01ms !important;
     }
   }
+
+  /* Windows 强制高对比度模式：确保印章色块、进度条与目录激活态清晰可见 */
+  @media (forced-colors: active) {
+    .brand-seal,
+    .reading-progress-bar {
+      forced-color-adjust: none;
+      background-color: Highlight;
+    }
+
+    .toc a.active,
+    .toc a[aria-current="location"] {
+      color: Highlight;
+    }
+  }
+
+  /* 打印样式：隐藏交互控件、白底黑字、避免标题孤行与代码块截断 */
+  @media print {
+    :root {
+      color-scheme: light;
+    }
+
+    html,
+    body {
+      background: #fff !important;
+      color: #000 !important;
+    }
+
+    .site-header,
+    .site-footer,
+    .toc-sidebar,
+    .toc-mobile,
+    .back-to-top,
+    .reading-progress,
+    .reading-progress-bar,
+    .copy-button,
+    .search-hit-banner,
+    .post-nav,
+    .related-posts,
+    .skip-link,
+    .heading-anchor,
+    dialog {
+      display: none !important;
+    }
+
+    .main {
+      padding: 0 !important;
+    }
+
+    .main-inner,
+    .article-shell {
+      width: 100% !important;
+      max-width: none !important;
+    }
+
+    .code-block-body {
+      max-height: none !important;
+      overflow: visible !important;
+    }
+
+    .code-block pre.chroma,
+    .code-block .cl {
+      white-space: pre-wrap !important;
+      overflow-wrap: anywhere !important;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      break-after: avoid;
+    }
+
+    figure,
+    blockquote,
+    .callout,
+    table,
+    .code-block {
+      break-inside: avoid;
+    }
+  }
 }
 
 @layer utilities {

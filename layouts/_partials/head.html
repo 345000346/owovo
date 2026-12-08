@@ -1,5 +1,7 @@
 {{/* head：FOUC、原生样式、js.Build 脚本、模板化 Favicon、SEO（0 字体负载、无内联事件处理器）。 */}}
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
 
     {{ hugo.Generator }}
 
@@ -69,9 +71,6 @@
         }
       })();
     </script>
-
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
 
     {{- $paginator := partial "utils/home-paginator.html" . -}}
     {{- $pageNumber := 1 -}}

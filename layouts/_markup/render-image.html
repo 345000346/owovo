@@ -39,6 +39,9 @@
         {{- $avifSrcset = $avifSrcset | append (printf "%s %dw" $avifFull.RelPermalink $avifFull.Width) -}}
         {{- $webpSrcset = $webpSrcset | append (printf "%s %dw" $webpFull.RelPermalink $webpFull.Width) -}}
         {{- $sizes := "(max-width: 920px) 100vw, 920px" -}}
+        {{- if $isBlock -}}
+        <button type="button" class="lightbox-trigger" aria-haspopup="dialog" aria-label="查看大图{{ with $alt }}：{{ . }}{{ end }}">
+        {{- end -}}
         <picture>
             <source type="image/avif" srcset="{{ delimit $avifSrcset ", " }}"{{ if gt (len $avifSrcset) 1 }} sizes="{{ $sizes }}"{{ end }} />
             <source type="image/webp" srcset="{{ delimit $webpSrcset ", " }}"{{ if gt (len $webpSrcset) 1 }} sizes="{{ $sizes }}"{{ end }} />
@@ -55,7 +58,13 @@
                 {{- with $caption }} title="{{ . }}"{{ end -}}
             />
         </picture>
+        {{- if $isBlock -}}
+        </button>
+        {{- end -}}
     {{- else -}}
+        {{- if $isBlock -}}
+        <button type="button" class="lightbox-trigger" aria-haspopup="dialog" aria-label="查看大图{{ with $alt }}：{{ . }}{{ end }}">
+        {{- end -}}
         <img
             src="{{ $image.RelPermalink }}"
             alt="{{ $alt }}"
@@ -66,6 +75,9 @@
             {{- if $isBlock }} data-lightbox-src="{{ $image.RelPermalink }}"{{ end -}}
             {{- with $caption }} title="{{ . }}"{{ end -}}
         />
+        {{- if $isBlock -}}
+        </button>
+        {{- end -}}
     {{- end -}}
 {{- else -}}
     <img

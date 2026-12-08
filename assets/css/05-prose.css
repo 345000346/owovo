@@ -210,6 +210,14 @@
     border: 0;
   }
 
+  .lightbox-trigger {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: zoom-in;
+  }
+
   .prose-figure img[data-lightbox-src] {
     cursor: zoom-in;
   }

@@ -49,11 +49,17 @@ function initReadingProgress() {
     return;
   }
 
+  let maxScroll = 0;
+  const recalcMaxScroll = () => {
+    maxScroll = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight,
+    );
+  };
+
   let ticking = false;
   const update = () => {
     ticking = false;
-    const maxScroll =
-      document.documentElement.scrollHeight - window.innerHeight;
     const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
     progress.value = Math.round(ratio * 100);
   };
@@ -66,8 +72,19 @@ function initReadingProgress() {
     requestAnimationFrame(update);
   };
 
+  const onResize = () => {
+    recalcMaxScroll();
+    onScroll();
+  };
+
+  if (typeof ResizeObserver === "function") {
+    const ro = new ResizeObserver(onResize);
+    ro.observe(document.documentElement);
+  }
+
+  recalcMaxScroll();
   window.addEventListener("scroll", onScroll, { passive: true });
-  window.addEventListener("resize", onScroll, { passive: true });
+  window.addEventListener("resize", onResize, { passive: true });
   update();
 }
 
