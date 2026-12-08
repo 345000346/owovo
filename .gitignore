@@ -3,14 +3,6 @@
 /resources/
 .hugo_build.lock
 
-# sync-fonts 生成物
-/static/fonts/
-/assets/css/fonts.css
-/data/font_preload.json
-/.fonts-staging/
-/.fonts-backup/
-/.fonts-manifest.json
-
 # 依赖与本地密钥
 node_modules/
 .env

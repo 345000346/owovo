@@ -4,6 +4,8 @@ goldmark:
     # 禁止 Markdown 中未经审查的原始 HTML
     unsafe: false
   parser:
+    autoHeadingID: true
+    autoHeadingIDType: github
     # 允许独立图片使用 {data-no-dark-filter=true} 等块属性（render-image.html 读取）
     wrapStandAloneImageWithinParagraph: false
     attribute:
@@ -17,8 +19,9 @@ tableOfContents:
   ordered: true
 
 # Hugo Chroma 代码高亮配置
-# noClasses: false — 用 CSS 类 + 主题 token，明暗切换可换色（勿回退 monokai 内联）
+# noClasses: false — 用 CSS 类 + light-dark() token，明暗切换可换色
+# lineNumbersInTable: false — 避免用 <table> 布局代码行号破坏语义与复制
 highlight:
   noClasses: false
   lineNos: true
-  lineNumbersInTable: true
+  lineNumbersInTable: false

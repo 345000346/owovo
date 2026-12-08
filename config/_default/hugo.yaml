@@ -32,8 +32,6 @@ menu:
       url: "#search"
       identifier: "search"
       weight: 8
-    - identifier: "theme-switcher"
-      weight: 9
 
 title: "LIGT'S BLOG"
 
@@ -72,14 +70,20 @@ outputFormats:
   RSS:
     baseName: "rss"
 
+# 文章相关阅读推荐
+related:
+  includeNewer: true
+  threshold: 60
+  toLower: true
+  indices:
+    - name: tags
+      weight: 100
+    - name: date
+      weight: 10
+
 timeZone: "Asia/Shanghai"
 
 # 内容生成超时；Hugo 默认 60s，这里收紧到 30s
 timeout: "30s"
 
 enableRobotsTXT: true
-
-security:
-  exec:
-    allow:
-      - "^sass$"
