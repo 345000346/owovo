@@ -1,23 +1,15 @@
-{{/* 文章元信息：纯文字日期 / 阅读时长（首页头条另附纯文字标签）。dict "$" isHome。 */}}
-{{- $ := index . "$" -}}
-{{- $isHome := .isHome -}}
-{{- $isPost := partial "utils/is-post.html" $ -}}
-<div class="post-meta">
-    {{- if not $.Date.IsZero -}}
-        <time
-            datetime="{{ $.Date.Format "2006-01-02T15:04:05-07:00" }}"
-            class="post-meta-item"
-            data-pagefind-meta="date"
-        >{{ $.Date.Format $.Site.Params.postMetaDateFormat }}</time>
+{{- if and (not .Draft) (or (not .Title) .Date.IsZero (not .Params.tags)) -}}
+    {{- errorf "%s 缺少标题、日期或标签" .File.Path -}}
+{{- end -}}
+{{- range .Params.tags -}}
+    {{- if not (in $.Site.Params.postTags .) -}}
+        {{- errorf "%s 的标签 %q 未列入 postTags" $.File.Path . -}}
     {{- end -}}
-    {{- if $isPost -}}
-        <span class="post-meta-item">约 {{ $.ReadingTime }} 分钟</span>
-    {{- end -}}
-    {{- if $isHome -}}
-        {{- if $.GetTerms "tags" -}}
-            <div class="post-meta-item post-meta-tags" role="group" aria-label="标签">
-                {{- partial "utils/taxonomy-links.html" (dict "$" $ "class" "post-meta-tag-link") -}}
-            </div>
-        {{- end -}}
-    {{- end -}}
+{{- end -}}
+<div class="post-meta" data-pagefind-ignore>
+    <time class="post-meta-item" datetime="{{ .Date.Format "2006-01-02T15:04:05-07:00" }}">{{ .Date.Format .Site.Params.postMetaDateFormat }}</time>
+    <span class="post-meta-item">约 {{ .ReadingTime }} 分钟</span>
+    <div class="post-meta-item post-meta-tags" role="group" aria-label="标签">
+        {{ partial "utils/taxonomy-links.html" (dict "$" . "class" "post-meta-tag-link") }}
+    </div>
 </div>

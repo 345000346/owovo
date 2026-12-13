@@ -1,34 +1,23 @@
-{{/* 首页：导语 + 无卡片头条 + subgrid 目录式清单 + 三栏纯文字分页。权威完整列表见 /archives/。 */}}
 {{ define "main" }}
     <main class="main" id="main">
         <div class="main-inner">
-            {{- $paginator := partial "utils/home-paginator.html" . -}}
-            {{- $firstPage := eq $paginator.PageNumber 1 -}}
-            <h1 class="visually-hidden">{{ (partial "utils/title.html" (dict "$" . "title" .Title "pageNumber" $paginator.PageNumber)).htmlTitle }}</h1>
-            {{- if $firstPage -}}
-                <p class="home-intro">{{ .Site.Params.siteDescription }}</p>
+            <h1 class="visually-hidden">{{ .Site.Title }}</h1>
+            <p class="home-intro">{{ .Site.Params.siteDescription }}</p>
+            {{- $pages := partialCached "utils/post-pages.html" . "post" | first 7 -}}
+            {{- with index $pages 0 -}}
+                <article class="home-lead">
+                    <h2 class="home-lead-title">
+                        <a href="{{ .RelPermalink }}">{{ (partial "utils/title.html" (dict "$" . "title" .LinkTitle)).htmlTitle }}</a>
+                    </h2>
+                    {{ partial "components/post-meta.html" . }}
+                    <p class="home-lead-summary">
+                        {{ .Summary | plainify | htmlUnescape | strings.TrimSpace }}
+                    </p>
+                    <a href="{{ .RelPermalink }}" class="home-lead-link">读全文</a>
+                </article>
             {{- end -}}
 
-            {{- $pages := $paginator.Pages -}}
-            {{- $rows := $pages -}}
-
-            {{- if and $firstPage $pages -}}
-                {{- with index $pages 0 -}}
-                    <article class="home-lead">
-                        <h2 class="home-lead-title">
-                            <a href="{{ .RelPermalink }}">{{ (partial "utils/title.html" (dict "$" . "title" .LinkTitle)).htmlTitle }}</a>
-                        </h2>
-                        {{ partial "components/post-meta.html" (dict "$" . "isHome" true) }}
-                        <p class="home-lead-summary">
-                            {{ .Summary | plainify | htmlUnescape | strings.TrimSpace }}
-                        </p>
-                        <a href="{{ .RelPermalink }}" class="home-lead-link">读全文</a>
-                    </article>
-                {{- end -}}
-                {{- $rows = after 1 $pages -}}
-            {{- end -}}
-
-            {{- with $rows -}}
+            {{- with after 1 $pages -}}
                 <div class="home-list">
                     {{- range . -}}
                         <article class="home-row">
@@ -43,18 +32,7 @@
                     {{- end -}}
                 </div>
             {{- end -}}
-
-            {{- if or $paginator.HasPrev $paginator.HasNext -}}
-                <nav class="pagination" aria-label="分页">
-                    {{- if $paginator.HasPrev -}}
-                        <a class="pagination-prev" href="{{ $paginator.Prev.URL }}" rel="prev">更新的文章</a>
-                    {{- end -}}
-                    <span class="pagination-status">第 {{ $paginator.PageNumber }} 页 / 共 {{ $paginator.TotalPages }} 页</span>
-                    {{- if $paginator.HasNext -}}
-                        <a class="pagination-next" href="{{ $paginator.Next.URL }}" rel="next">更早的文章</a>
-                    {{- end -}}
-                </nav>
-            {{- end -}}
+            <a class="all-posts" href="/archives/">查看全部文章</a>
         </div>
     </main>
 {{ end }}

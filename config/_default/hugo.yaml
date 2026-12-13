@@ -43,10 +43,6 @@ hasCJKLanguage: true
 # 摘要长度：全部文章都用 <!--more--> 显式截断，此值只对漏写标记的文章生效
 summaryLength: 260
 
-# 首页分页：显式声明，避免依赖 Hugo 默认值导致行为漂移
-pagination:
-  pagerSize: 10
-
 permalinks:
   post: "/posts/:slugorcontentbasename/"
 
@@ -69,17 +65,6 @@ services:
 outputFormats:
   RSS:
     baseName: "rss"
-
-# 文章相关阅读推荐
-related:
-  includeNewer: true
-  threshold: 60
-  toLower: true
-  indices:
-    - name: tags
-      weight: 100
-    - name: date
-      weight: 10
 
 timeZone: "Asia/Shanghai"
 

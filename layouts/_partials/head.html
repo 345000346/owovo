@@ -31,13 +31,7 @@
     </script>
 
     {{- $pageURL := .Permalink -}}
-    {{- with $paginator -}}
-        {{- $pageNumber = .PageNumber -}}
-        {{- if gt .PageNumber 1 -}}
-            {{- $pageURL = .URL | absURL -}}
-        {{- end -}}
-    {{- end -}}
-    {{- $title := partial "utils/title.html" (dict "$" . "title" .Title "pageNumber" $pageNumber) -}}
+    {{- $title := partial "utils/title.html" (dict "$" . "title" .Title) -}}
     <title>{{ $title.title }}</title>
 
     {{- partial "style.html" . }}
@@ -53,8 +47,6 @@
         {{- $description = printf "“%s”标签下的文章，共 %d 篇。" .Data.Term (len .Pages) -}}
     {{- else if eq .Kind "taxonomy" -}}
         {{- $description = "按标签浏览站内全部文章。" -}}
-    {{- else if gt $pageNumber 1 -}}
-        {{- $description = printf "%s（第 %d 页）" $description $pageNumber -}}
     {{- end -}}
     <meta name="description" content="{{ $description }}" />
     {{- if eq .Kind "404" }}

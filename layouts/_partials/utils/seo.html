@@ -106,7 +106,7 @@
     <meta name="twitter:image:alt" content="{{ $title }}" />
 {{- end -}}
 
-{{- /* JSON-LD @graph：个人博客以 Person 为主体（附 sameAs），文章页含 keywords 与 BreadcrumbList。 */ -}}
+{{- /* JSON-LD @graph：个人博客以 Person 为主体（附 sameAs），文章页含 keywords 。 */ -}}
 {{- $sameAs := slice -}}
 {{- with hugo.Data.Socials -}}
     {{- range (.items | default slice) -}}
@@ -150,10 +150,6 @@
     {{- if $.Params.author -}}
         {{- $postAuthor = dict "@type" "Person" "name" $.Params.author -}}
     {{- end -}}
-    {{- $keywords := slice -}}
-    {{- range $.GetTerms "tags" -}}
-        {{- $keywords = $keywords | append (.LinkTitle | default .Data.Term) -}}
-    {{- end -}}
     {{- $posting := dict
         "@type" "BlogPosting"
         "@id" (printf "%s#article" $pageURL)
@@ -171,35 +167,11 @@
     {{- if gt (len $imageURLs) 0 -}}
         {{- $posting = merge $posting (dict "image" $imageURLs) -}}
     {{- end -}}
-    {{- if gt (len $keywords) 0 -}}
-        {{- $posting = merge $posting (dict "keywords" $keywords) -}}
-    {{- end -}}
+    {{- $posting = merge $posting (dict "keywords" $.Params.tags) -}}
     {{- with $license -}}
         {{- $posting = merge $posting (dict "license" .) -}}
     {{- end -}}
-    {{- $breadcrumb := dict
-        "@type" "BreadcrumbList"
-        "itemListElement" (slice
-            (dict "@type" "ListItem" "position" 1 "name" "首页" "item" $baseURL)
-            (dict "@type" "ListItem" "position" 2 "name" "文章" "item" ("/archives/" | absLangURL))
-            (dict "@type" "ListItem" "position" 3 "name" $title "item" $pageURL)
-        )
-    -}}
-    {{- $graph = $graph | append $posting $breadcrumb -}}
-{{- else if not $.IsHome -}}
-    {{- $webPage := dict
-        "@type" "WebPage"
-        "@id" $pageURL
-        "url" $pageURL
-        "name" $title
-        "description" $description
-        "inLanguage" $.Site.Language.Locale
-        "isPartOf" (dict "@id" $websiteID)
-    -}}
-    {{- if gt (len $imageURLs) 0 -}}
-        {{- $webPage = merge $webPage (dict "image" $imageURLs) -}}
-    {{- end -}}
-    {{- $graph = $graph | append $webPage -}}
+    {{- $graph = $graph | append $posting -}}
 {{- end -}}
 
 {{- $ld := dict "@context" "https://schema.org" "@graph" $graph -}}
