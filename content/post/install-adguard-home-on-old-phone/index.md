@@ -2,12 +2,12 @@
 title: "在闲置手机上安装 AdGuardHome"
 date: 2020-12-20T22:19:10+08:00
 description: "在 root 后的小米 3（cancro）上通过 Magisk 模块安装 AdGuardHome，利用闲置手机搭建局域网 DNS 去广告服务器。模块已停止维护，附现代化替代方案。"
-tags: ["AdGuard Home", "DNS", "小米", "路由器"]
+tags: ["网络", "自建服务"]
 ---
 
 本文记录 2020 年在闲置多年的小米 3（cancro）上，通过 Magisk 模块安装 `AdGuardHome`、在局域网内去广告的过程。
 
-> **时效性提醒：** 文中使用的 [`AdGuardHome_For_Magisk`](https://github.com/E7KMbb/AdGuardHome_For_Magisk) 模块最后一次更新在 2020 年，其在线下载安装包的脚本可能已失效；Magisk 与新版 Android 的兼容情况也与当年不同。若只是想在局域网内部署 AdGuard Home，更推荐在 NAS、路由器或常开的 Linux 小主机上用 Docker 部署（参见[在飞牛NAS上搭建 AdGuard Home + SmartDNS](/post/adguardhome-smartdns-on-fnos/)）。以下命令仅作为旧设备的历史参考，现代环境请优先核对各项目当前文档。
+> **时效性提醒：** 文中使用的 [`AdGuardHome_For_Magisk`](https://github.com/E7KMbb/AdGuardHome_For_Magisk) 模块最后一次更新在 2020 年，其在线下载安装包的脚本可能已失效；Magisk 与新版 Android 的兼容情况也与当年不同。若只是想在局域网内部署 AdGuard Home，更推荐在 NAS、路由器或常开的 Linux 小主机上用 Docker 部署（参见[在飞牛NAS上搭建 AdGuard Home + SmartDNS](/posts/adguardhome-smartdns-on-fnos/)）。以下命令仅作为旧设备的历史参考，现代环境请优先核对各项目当前文档。
 
 <!--more-->
 

@@ -2,7 +2,7 @@
 title: "在 Hugo 文章页面中使用新标签页打开外部链接"
 date: 2019-09-05T12:55:49+08:00
 description: "Markdown 语法本身不支持指定链接打开方式。本文介绍如何用 Hugo 的 render hook 让外部链接自动在新标签页打开，无需 JavaScript。"
-tags: ["Hugo", "Markdown", "Render Hook"]
+tags: ["博客", "开发"]
 ---
 
 Hugo 使用 Markdown 编写文章，Markdown 语法本身不支持指定链接打开方式。本文介绍如何使用 Hugo 的 **render hook** 让外部链接自动在新标签页打开，无需 JavaScript。

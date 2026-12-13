@@ -18,7 +18,7 @@ menu:
       identifier: "tags"
       weight: 3
     - name: "想法"
-      pageRef: "/ideas/"
+      pageRef: "/thoughts/"
       weight: 4
     - name: "关于"
       pageRef: "/about/"
@@ -48,7 +48,7 @@ pagination:
   pagerSize: 10
 
 permalinks:
-  post: "/post/:slugorcontentbasename/"
+  post: "/posts/:slugorcontentbasename/"
 
 # 仅 tags；禁止 categories taxonomy
 taxonomies:

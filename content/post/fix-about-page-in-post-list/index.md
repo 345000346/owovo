@@ -2,7 +2,7 @@
 title: "解决 about 等自定义页面显示在文章列表中的问题"
 date: 2019-09-05T10:57:15+08:00
 description: "Hugo 的普通页为什么会混入文章列表？本文说明 .Site.RegularPages 的范围，并给出按 section 明确筛选文章的模板写法。"
-tags: ["Hugo", "自定义页面"]
+tags: ["博客", "开发"]
 ---
 
 Hugo 中 `about.md`、`ideas.md` 等自定义页面有时会意外出现在首页文章列表中。本文保留这个问题的历史记录，并说明当前项目采用的筛选方式。

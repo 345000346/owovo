@@ -2,7 +2,7 @@
 title: "（转载）哪个瞬间让你知道自己已经不小了? - 野良神的回答 - 知乎"
 date: 2020-11-17T12:40:14+08:00
 description: "转载自知乎野良神的回答，一个文不对题却意外好看的短篇反转故事。"
-tags: ["随想", "转载", "知乎"]
+tags: ["生活"]
 toc: false
 source: "https://www.zhihu.com/question/425625068/answer/1524154959"
 author: "野良神"

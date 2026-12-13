@@ -2,7 +2,7 @@
 title: "Impeccable.style 使用指南：给 AI 一套设计 vocabulary"
 date: 2026-11-16T00:00:00+08:00
 description: "基于 impeccable 4.9.x 的 Impeccable.style 使用指南：用 PRODUCT.md / DESIGN.md 建立上下文，调用 24 个设计命令，靠设计 hook 与 62 条规则检测器拦住 AI 界面套路。"
-tags: ["AI", "前端设计", "Impeccable.style", "工具"]
+tags: ["人工智能", "开发"]
 ---
 
 让 AI 写一个能跑的页面很容易，让它写出不像 AI 做的页面很难。同一句“做个落地页”，不同模型、不同项目里会反复冒出相似的痕迹：全站 Inter、紫到蓝的渐变、卡片里套卡片、彩色背景上的灰字，以及每个标题上方一枚圆角方形图标。
