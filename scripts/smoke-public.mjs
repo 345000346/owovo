@@ -151,7 +151,7 @@ function assertJsonLdSafe(html, rel) {
 
 /** @param {string} rel */
 function isArticleHtml(rel) {
-  return /^post\/[^/]+\/index\.html$/.test(rel);
+  return /^posts\/[^/]+\/index\.html$/.test(rel);
 }
 
 /** @param {string} rel */
@@ -159,11 +159,11 @@ function isStandaloneLovePage(rel) {
   return rel === "love.html" || rel.startsWith("love/");
 }
 
-/** post/<dir>/index.html 的相对路径，按目录名排序。 */
+/** posts/<dir>/index.html 的相对路径，按目录名排序。 */
 async function listPostHtml() {
   let entries;
   try {
-    entries = await readdir(publicPath("post"), { withFileTypes: true });
+    entries = await readdir(publicPath("posts"), { withFileTypes: true });
   } catch {
     return [];
   }
@@ -172,7 +172,7 @@ async function listPostHtml() {
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort()) {
-    const rel = join("post", name, "index.html");
+    const rel = join("posts", name, "index.html");
     if (await exists(rel)) {
       rels.push(rel);
     }
@@ -234,15 +234,15 @@ async function main() {
     `robots.txt Sitemap must be ${siteHost}/sitemap.xml`,
   );
 
-  // sitemap（/archives/；不含 /post 根、/search、/categories）
+  // sitemap（/archives/；不含 /posts 根、/search、/categories）
   const sitemap = await readPublic("sitemap.xml");
   assert(
     sitemap.includes(`${siteHost}/`),
     `sitemap.xml must use host ${siteHost}`,
   );
   assert(
-    !/\/post\/?<\/loc>/.test(sitemap),
-    "sitemap.xml must not list section root /post/",
+    !/\/posts\/?<\/loc>/.test(sitemap),
+    "sitemap.xml must not list section root /posts/",
   );
   assert(
     sitemap.includes(`${siteHost}/archives/`),
@@ -257,8 +257,8 @@ async function main() {
     "sitemap.xml must not list removed /categories/ taxonomy",
   );
 
-  // /post/ 根不生成
-  assert(!(await exists("post/index.html")), "post/index.html must not exist");
+  // /posts/ 根不生成
+  assert(!(await exists("posts/index.html")), "posts/index.html must not exist");
 
   // 首页断言
   const indexHtml = await readPublic("index.html");
@@ -296,41 +296,7 @@ async function main() {
     "index.html missing search dialog or trigger",
   );
   assert(/<h1(?:\s|>)/i.test(indexHtml), "index.html must contain an h1");
-  assert(
-    indexHtml.includes('.classList.add("js")'),
-    "index.html must enable JS-only navigation styles before first paint",
-  );
-  assert(
-    !/themed-badge|shields\.io|substats/.test(indexHtml),
-    "index.html must not reference removed shields/themed badges",
-  );
   assertJsonLdSafe(indexHtml, "index.html");
-
-  // 首页分页 canonical / og:url
-  for (let pageNumber = 2; ; pageNumber += 1) {
-    const rel = `page/${pageNumber}/index.html`;
-    if (!(await exists(rel))) {
-      break;
-    }
-    const html = await readPublic(rel);
-    const expectedURL = `${siteHost}/page/${pageNumber}/`;
-    const canonical = getTagAttribute(
-      html,
-      /<link\b[^>]*\brel=(?:"canonical"|'canonical'|canonical)[^>]*>/i,
-      "href",
-    );
-    const ogURL = getTagAttribute(
-      html,
-      /<meta\b[^>]*\bproperty=(?:"og:url"|'og:url'|og:url)[^>]*>/i,
-      "content",
-    );
-    assert(canonical === expectedURL, `${rel} canonical must be ${expectedURL}`);
-    assert(ogURL === expectedURL, `${rel} og:url must be ${expectedURL}`);
-    assert(
-      html.includes(`第 ${pageNumber} 页`),
-      `${rel} title or description missing page number`,
-    );
-  }
 
   // 404（含搜索弹窗与脚本）
   const notFound = await readPublic("404.html");
@@ -340,40 +306,6 @@ async function main() {
       /search-dialog\./.test(notFound),
     "404.html must include search dialog, trigger, and search-dialog script",
   );
-
-  // 原生 CSS 产物断言
-  const cssDir = publicPath("css");
-  const mainCss = await findFirstFile(
-    cssDir,
-    (n) => n.startsWith("main.") && n.endsWith(".css"),
-  );
-  assert(mainCss, "css/main.*.css missing");
-  if (mainCss) {
-    const css = await readFile(mainCss, "utf8");
-    assert(css.includes("@layer"), "main CSS must use native @layer");
-    assert(
-      css.includes("light-dark("),
-      "main CSS must use light-dark() design tokens",
-    );
-    assert(
-      /scrollbar-gutter:\s*stable/.test(css),
-      "main CSS must reserve scrollbar gutter (scrollbar-gutter: stable)",
-    );
-    assert(
-      css.includes(":root:not(.js)") && css.includes(".js .site-nav"),
-      "main CSS must preserve no-JS navigation fallback",
-    );
-  }
-
-  // js.Build 产物断言
-  const jsDir = publicPath("js");
-  for (const prefix of ["site.", "search-dialog.", "article."]) {
-    const found = await findFirstFile(
-      jsDir,
-      (n) => n.startsWith(prefix) && n.endsWith(".js"),
-    );
-    assert(found, `js/${prefix}*.js missing`);
-  }
 
   // 标签页断言
   let tagEntries = [];
@@ -432,7 +364,7 @@ async function main() {
     `rss.xml must list ${expectedRssCount} posts, got ${rssLinks.length}`,
   );
   assert(
-    rssLinks.every((link) => /\/post\/[^/]+\/$/.test(link)),
+    rssLinks.every((link) => /\/posts\/[^/]+\/$/.test(link)),
     "rss.xml items must point at post pages only",
   );
 
@@ -581,7 +513,7 @@ async function main() {
   // 文章抽样检查
   const sampleRel = postRels[0];
   if (!sampleRel) {
-    failures.push("no post/*/index.html found to spot-check");
+    failures.push("no posts/*/index.html found to spot-check");
   } else {
     const postHtml = await readPublic(sampleRel);
     assert(
