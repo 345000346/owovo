@@ -1,4 +1,4 @@
-/* 纸面细线外壳：不透明顶栏（1px 细线）、纯文字字下朱红细线菜单、三态图标主题按钮、原生移动抽屉、居中正文 + 宽屏边注 TOC、纸面页脚。 */
+/* 纸面细线外壳：不透明顶栏（1px 细线）、纯文字字下朱红细线菜单、明暗图标主题按钮、原生移动抽屉、居中正文 + 宽屏边注 TOC、纸面页脚。 */
 @layer layout {
   .site-shell {
     flex: 1 0 auto;
@@ -63,7 +63,7 @@
     flex-shrink: 0;
   }
 
-  /* 右侧组合：桌面主导航 + 三态主题图标按钮 + 移动端汉堡按钮 */
+  /* 右侧组合：桌面主导航 + 明暗主题图标按钮 + 移动端汉堡按钮 */
   .header-right {
     display: flex;
     align-items: center;
@@ -113,7 +113,7 @@
     text-decoration-color: var(--color-primary);
   }
 
-  /* 重构后的三态图标主题切换按钮（轻巧融入纸面顶栏） */
+  /* 重构后的明暗图标主题切换按钮（轻巧融入纸面顶栏） */
   .icon-btn {
     display: inline-flex;
     align-items: center;

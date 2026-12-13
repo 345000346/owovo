@@ -14,66 +14,22 @@
     {{- $themeColor := .Site.Params.themeColor -}}
     {{- $themeColorDark := .Site.Params.themeColorDark -}}
     <meta name="theme-color" content="{{ $themeColor }}" data-theme-color-light="{{ $themeColor }}" data-theme-color-dark="{{ $themeColorDark }}" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
 
-    {{/* FOUC：首绘前同步 .js / data-theme / data-theme-preference / theme-color / color-scheme。 */}}
     <script>
-      (function () {
         document.documentElement.classList.add("js");
-
-        function syncThemeMeta(theme) {
-          var themeMeta = document.querySelector('meta[name="theme-color"]');
-          if (themeMeta) {
-            var nextColor =
-              theme === "dark"
-                ? themeMeta.getAttribute("data-theme-color-dark")
-                : themeMeta.getAttribute("data-theme-color-light");
-            if (nextColor) {
-              themeMeta.setAttribute("content", nextColor);
-            }
-          }
-          var colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
-          if (colorSchemeMeta) {
-            colorSchemeMeta.setAttribute("content", theme);
-          }
-        }
-
         try {
-          var preference = localStorage.getItem("theme") || "system";
-          if (preference !== "light" && preference !== "dark" && preference !== "system") {
-            preference = "system";
-          }
-          var theme = preference;
-          if (preference === "system") {
-            theme =
-              window.matchMedia &&
-              window.matchMedia("(prefers-color-scheme: dark)").matches
-                ? "dark"
-                : "light";
-          } else if (theme !== "dark") {
-            theme = "light";
-          }
-          document.documentElement.setAttribute("data-theme", theme);
-          document.documentElement.setAttribute("data-theme-preference", preference);
-          syncThemeMeta(theme);
-        } catch (e) {
-          var fallbackTheme = "light";
-          try {
-            fallbackTheme =
-              typeof window.matchMedia === "function" &&
-              window.matchMedia("(prefers-color-scheme: dark)").matches
-                ? "dark"
-                : "light";
-          } catch (fallbackError) {}
-          document.documentElement.setAttribute("data-theme", fallbackTheme);
-          document.documentElement.setAttribute("data-theme-preference", "system");
-          syncThemeMeta(fallbackTheme);
+            if (sessionStorage.getItem("theme") === "dark") {
+                document.documentElement.dataset.theme = "dark";
+                const meta = document.querySelector('meta[name="theme-color"]');
+                meta.content = meta.dataset.themeColorDark;
+                document.querySelector('meta[name="color-scheme"]').content = "dark";
+            }
+        } catch {
+            // 浏览器限制存储时使用默认浅色。
         }
-      })();
     </script>
 
-    {{- $paginator := partial "utils/home-paginator.html" . -}}
-    {{- $pageNumber := 1 -}}
     {{- $pageURL := .Permalink -}}
     {{- with $paginator -}}
         {{- $pageNumber = .PageNumber -}}

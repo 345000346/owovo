@@ -1,7 +1,7 @@
 {{/* 全站壳：文章页挂阅读进度与灯箱；非文章页整体排除出 Pagefind 索引。 */}}
 {{- $isPost := partial "utils/is-post.html" . -}}
 <!DOCTYPE html>
-<html lang="{{ .Site.Language.Locale }}">
+<html data-theme="light" lang="{{ .Site.Language.Locale }}">
     <head prefix="og: http://ogp.me/ns# article: http://ogp.me/ns/article#">
         {{ partial "head.html" . }}
     </head>

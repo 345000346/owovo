@@ -56,15 +56,12 @@
     }
   }
 
-  /* 主题切换三态图标（随 html[data-theme-preference] 显示当前态） */
   .theme-icon {
     display: none;
   }
 
-  :root[data-theme-preference="light"] .theme-icon-light,
-  :root[data-theme-preference="dark"] .theme-icon-dark,
-  :root[data-theme-preference="system"] .theme-icon-system,
-  :root:not([data-theme-preference]) .theme-icon-system {
+  :root[data-theme="light"] .theme-icon-light,
+  :root[data-theme="dark"] .theme-icon-dark {
     display: block;
   }
 
