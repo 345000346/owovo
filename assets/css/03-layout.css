@@ -96,6 +96,14 @@
     padding-left: 1.35em;
   }
 
+  button.menu-link {
+    background: transparent;
+    border: 0;
+    padding-inline: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+
   .menu-link {
     color: var(--color-contrast-medium);
     text-decoration-line: underline;

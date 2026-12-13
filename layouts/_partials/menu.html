@@ -1,4 +1,4 @@
-{{/* 主导航：纯文字菜单（桌面端与移动抽屉共用）；RSS 前画工具分隔细线。dict "$" listClass。 */}}
+{{/* 主导航：纯文字菜单（桌面端与移动抽屉共用）。dict "$" listClass。 */}}
 {{- $ := index . "$" -}}
 {{- $listClass := .listClass | default "menu" -}}
 {{- $isPost := partial "utils/is-post.html" $ -}}
@@ -12,17 +12,14 @@
         {{- if and (eq .Identifier "tags") (or (eq $.Kind "taxonomy") (eq $.Kind "term")) -}}
             {{- $isCurrent = true -}}
         {{- end -}}
-        {{- $isSearch := eq .Identifier "search" -}}
-        {{- $toolsStart := eq .Identifier "rss" -}}
-        {{- $isExternal := or (strings.HasPrefix .URL "http://") (strings.HasPrefix .URL "https://") -}}
-        <li class="menu-item{{ if $toolsStart }} tools-start{{ end }}{{ if $isSearch }} menu-item-search{{ end }}">
-            <a
-                class="menu-link"
-                href="{{ .URL }}"
-                {{- if $isSearch }} data-search-trigger aria-haspopup="dialog" aria-controls="search-dialog"{{ end -}}
-                {{- if $isExternal }} target="_blank" rel="external noopener noreferrer"{{ end -}}
-                {{- if and $isCurrent (not $isSearch) }} aria-current="{{ cond $isMenuPage "page" "true" }}"{{ end -}}
-            >{{ .Name }}</a>
-        </li>
-    {{- end -}}
+        {{- if eq .Identifier "search" }}
+            <li class="menu-item menu-item-search tools-start">
+                <button type="button" class="menu-link" data-search-trigger aria-haspopup="dialog" aria-controls="search-dialog">{{ .Name }}</button>
+            </li>
+        {{- else }}
+            <li class="menu-item">
+                <a class="menu-link" href="{{ .URL }}"{{ if $isCurrent }} aria-current="{{ cond $isMenuPage "page" "true" }}"{{ end }}>{{ .Name }}</a>
+            </li>
+        {{- end }}
+    {{- end }}
 </ul>

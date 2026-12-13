@@ -238,7 +238,7 @@
     overflow: hidden;
   }
 
-  /* 搜索命令面板（纸面细线风格 + Pagefind Core API） */
+  /* 搜索弹窗（纸面细线风格 + Pagefind Core API） */
   .search-dialog {
     width: min(40rem, calc(100vw - 1.5rem));
     max-width: none;
@@ -340,42 +340,6 @@
     border-color: var(--color-primary);
   }
 
-  .search-filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.55rem 1.1rem;
-    border-bottom: 1px solid var(--color-contrast-low);
-    background-color: var(--color-contrast-lower);
-  }
-
-  .search-filters[hidden] {
-    display: none;
-  }
-
-  .search-filter-btn {
-    padding: 0.15rem 0.5rem;
-    border: 1px solid var(--color-contrast-low);
-    border-radius: 2px;
-    background-color: var(--color-bg);
-    color: var(--color-contrast-medium);
-    font-size: 0.78rem;
-    cursor: pointer;
-  }
-
-  .search-filter-btn:hover {
-    color: var(--color-contrast-higher);
-    border-color: var(--color-contrast-medium);
-  }
-
-  .search-filter-btn[aria-pressed="true"] {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
-    background-color: var(--color-primary-soft);
-    font-weight: 600;
-  }
-
   .search-body {
     flex: 1 1 auto;
     overflow-y: auto;
@@ -396,12 +360,6 @@
   .search-results {
     display: flex;
     flex-direction: column;
-  }
-
-  .search-group-label {
-    padding: 0.35rem 0 0.25rem;
-    font-size: 0.78rem;
-    color: var(--color-contrast-medium);
   }
 
   .search-result-item {
@@ -444,13 +402,6 @@
     line-height: 1.45;
   }
 
-  .search-result-meta {
-    font-size: 0.78rem;
-    color: var(--color-contrast-medium);
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-
   .search-result-excerpt {
     font-size: 0.84rem;
     line-height: 1.65;
@@ -461,13 +412,6 @@
     padding: 0 0.125rem;
     background-color: var(--color-highlight-bg);
     color: var(--color-highlight-text);
-  }
-
-  .search-empty {
-    padding: 1.75rem 0;
-    text-align: center;
-    color: var(--color-contrast-medium);
-    font-size: 0.92rem;
   }
 
   .search-dialog-footer {
@@ -495,46 +439,6 @@
     font-family: var(--font-mono);
     font-size: 0.72rem;
     color: var(--color-contrast-high);
-  }
-
-  /* 页内 ?hl= 高亮（CSS Custom Highlight API + mark 回退） */
-  ::highlight(search-hit) {
-    background-color: var(--color-highlight-bg);
-    color: var(--color-highlight-text);
-  }
-
-  mark.search-highlight {
-    padding: 0 0.125rem;
-    background-color: var(--color-highlight-bg);
-    color: var(--color-highlight-text);
-  }
-
-  .search-hit-banner {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1.75rem;
-    padding: 0.65rem 1rem;
-    border: 1px solid var(--color-contrast-low);
-    border-left: 2px solid var(--color-primary);
-    background-color: var(--color-contrast-lower);
-    font-size: 0.86rem;
-    color: var(--color-contrast-high);
-  }
-
-  .search-hit-clear {
-    padding: 0.18rem 0.6rem;
-    border: 1px solid var(--color-contrast-low);
-    background-color: var(--color-bg);
-    color: var(--color-primary);
-    font-size: 0.8rem;
-    cursor: pointer;
-  }
-
-  .search-hit-clear:hover {
-    border-color: var(--color-primary);
   }
 
   /* 原生图片灯箱（纸面细线） */

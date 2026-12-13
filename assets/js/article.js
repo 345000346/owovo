@@ -4,9 +4,7 @@
 import { initTocSpy } from "./modules/toc-spy.js";
 import { initCodeCopy } from "./modules/code-copy.js";
 import { initLightbox } from "./modules/lightbox.js";
-import { initSearchHighlight } from "./modules/search-highlight.js";
 
 initTocSpy();
 initCodeCopy();
 initLightbox();
-initSearchHighlight();
