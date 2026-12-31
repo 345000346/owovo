@@ -1648,13 +1648,7 @@ button:focus-visible {
   }
 }
 
-/* —— 2026 岁末信 · 火漆信封弹窗（方向 B） —— */
-/* 火漆印固定深朱砂底 #a33b2d 配宣纸白字：浅/深两模式下均保持 5.79:1 对比度，
-   不随深色主题 --vermilion 变浅而掉出 WCAG AA。 */
-html.letter-modal-open {
-  overflow: hidden;
-}
-
+/* —— 岁末信 · 时间线卡片 —— */
 .timeline-item--letter .timeline-letter-card {
   position: relative;
   max-width: 41rem;
@@ -1710,6 +1704,7 @@ html.letter-modal-open {
   color: var(--vermilion);
 }
 
+/* 火漆印固定深朱砂底配宣纸白字，不随深色主题的 --vermilion 变浅。 */
 .wax-seal-disc {
   display: inline-flex;
   align-items: center;
@@ -1782,6 +1777,11 @@ html.letter-modal-open {
   }
 }
 
+/* —— 岁末信 · 信封与信纸弹窗 —— */
+html.letter-modal-open {
+  overflow: hidden;
+}
+
 dialog.letter-dialog {
   font-family: var(--font-serif-body);
   color: var(--ink-body);
@@ -1800,10 +1800,6 @@ dialog.letter-dialog {
   background: transparent;
   overflow-x: hidden;
   overflow-y: auto;
-  box-shadow: none;
-}
-
-:root[data-theme="dark"] #letterDialog.letter-dialog--b {
   box-shadow: none;
 }
 
@@ -2093,18 +2089,19 @@ dialog.letter-dialog--b::backdrop {
   margin: 0 auto;
 }
 
-.b-letter-red-head {
+/* —— 通用信件正文 —— */
+.letter-heading {
   text-align: center;
   margin-bottom: 2rem;
 }
 
-.b-letter-red-head p {
+.letter-heading p {
   font-size: 0.78rem;
   letter-spacing: 0.28em;
   color: var(--vermilion);
 }
 
-.b-letter-red-head h2 {
+.letter-heading h2 {
   font-size: clamp(1.45rem, 3.2vw, 1.85rem);
   font-weight: 500;
   letter-spacing: 0.1em;
@@ -2112,7 +2109,7 @@ dialog.letter-dialog--b::backdrop {
   margin-top: 0.55rem;
 }
 
-.b-letter-red-head::after {
+.letter-heading::after {
   content: "";
   display: block;
   width: 4rem;
@@ -2218,18 +2215,13 @@ dialog.letter-dialog--b::backdrop {
 
 /* 触屏把目录、回顶书签、年份条与主题切换按钮抬到 44px 触达下限 */
 @media (pointer: coarse) {
-  .toc-brand,
   .toc-list a,
   .timeline-year-link {
     min-height: 2.75rem;
   }
 
   .toc-brand,
-  .theme-toggle {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-  }
-
+  .theme-toggle,
   dialog.letter-dialog .icon-btn,
   dialog.letter-dialog .b-reseal-btn,
   .wax-seal-btn {
@@ -2417,8 +2409,7 @@ dialog.letter-dialog--b::backdrop {
     break-inside: avoid;
   }
 
-  dialog.letter-dialog,
-  dialog.letter-dialog:not([open]) {
+  dialog.letter-dialog {
     display: none !important;
   }
 
