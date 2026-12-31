@@ -683,6 +683,29 @@ function setupLoveLetterModal() {
 
   unsealBtn.addEventListener("click", () => showSheet(true));
   resealBtn.addEventListener("click", () => showEnvelope(true));
+
+  // 信封空白处也可拆封：排除关闭与火漆按钮（各自处理，避免重复触发），并忽略拖动位移。
+  let envelopeDown = null;
+  envelope.addEventListener("pointerdown", (event) => {
+    envelopeDown = { x: event.clientX, y: event.clientY };
+  });
+  envelope.addEventListener("pointercancel", () => {
+    envelopeDown = null;
+  });
+  envelope.addEventListener("click", (event) => {
+    const fromControl = Boolean(
+      event.target.closest("[data-close-letter], [data-unseal-letter]"),
+    );
+    const moved =
+      envelopeDown &&
+      Math.hypot(
+        event.clientX - envelopeDown.x,
+        event.clientY - envelopeDown.y,
+      ) > 10;
+    envelopeDown = null;
+    if (fromControl || moved || envelope.hidden) return;
+    showSheet(true);
+  });
   closeButtons.forEach((btn) =>
     btn.addEventListener("click", () => closeLetter()),
   );

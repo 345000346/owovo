@@ -1885,6 +1885,7 @@ dialog.letter-dialog--b::backdrop {
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
+  cursor: pointer;
 }
 
 .b-envelope[hidden] {
