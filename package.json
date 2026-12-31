@@ -9,7 +9,7 @@
     "build:search": "pagefind --site public",
     "smoke": "node scripts/smoke-public.mjs",
     "build": "npm run build:site && npm run build:search && npm run smoke",
-    "test:e2e": "node e2e/e2e.mjs",
+    "test:e2e": "node scripts/e2e.mjs",
     "preview": "npm run build:site && npm run build:search -- --serve",
     "hugo:env": "hugo env"
   },

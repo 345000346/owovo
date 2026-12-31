@@ -2,7 +2,7 @@
  * 浏览器端到端与 WCAG 2.2 AA 无障碍测试：对 ./public（或 E2E_PUBLIC_DIR）跑真实交互断言。
  * 前置：先 `npm run build`（site + search + smoke）。
  *
- * 用法：node e2e/e2e.mjs
+ * 用法：npm run test:e2e
  *   E2E_PUBLIC_DIR=dist 可指定其它构建目录；E2E_BASE_URL 可复用已运行的站点。
  *   E2E_BROWSER=msedge|chromium|firefox|webkit 可切换浏览器（默认 msedge）。
  *   HEADED=1 可显示浏览器窗口。
