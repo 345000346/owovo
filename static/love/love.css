@@ -1798,7 +1798,8 @@ dialog.letter-dialog {
   width: min(44rem, calc(100vw - 2rem));
   border: none;
   background: transparent;
-  overflow: visible;
+  overflow-x: hidden;
+  overflow-y: auto;
   box-shadow: none;
 }
 
@@ -2199,7 +2200,7 @@ dialog.letter-dialog--b::backdrop {
 @media (max-width: 720px) {
   .b-envelope {
     aspect-ratio: auto;
-    min-height: 24rem;
+    min-height: min(24rem, calc(100dvh - 2rem));
   }
 
   .b-env-address {
