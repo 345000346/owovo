@@ -3,7 +3,7 @@
 <!DOCTYPE html>
 <html data-theme="light" lang="{{ .Site.Language.Locale }}">
     <head prefix="og: http://ogp.me/ns# article: http://ogp.me/ns/article#">
-        {{ partial "head.html" . }}
+        {{ partial "layout/head.html" . }}
     </head>
     <body id="top"{{ if not $isPost }} data-pagefind-ignore{{ end }}>
         <a class="skip-link" href="#main">跳到正文</a>
@@ -13,10 +13,10 @@
         {{- end -}}
         <div class="site-shell">
             <div id="scroll-sentinel" aria-hidden="true"></div>
-            {{ partial "header.html" . }}
+            {{ partial "layout/header.html" . }}
             {{ block "main" . }}{{ end }}
             {{ partial "components/back-to-top.html" . }}
-            {{ partial "footer.html" . }}
+            {{ partial "layout/footer.html" . }}
         </div>
         {{ partial "components/search-dialog.html" . }}
         {{- if or $isPost .Params.toc -}}

@@ -3,7 +3,7 @@
     {{- range .GroupByDate "2006" }}
         <section class="year-group" aria-labelledby="year-{{ .Key }}">
             <h2 id="year-{{ .Key }}" class="list-year">{{ .Key }}</h2>
-            {{ partial "utils/list-item.html" (dict "pages" .Pages) }}
+            {{ partial "components/post-list.html" (dict "pages" .Pages) }}
         </section>
     {{ end -}}
 {{- end -}}

@@ -10,6 +10,6 @@
     <time class="post-meta-item" datetime="{{ .Date.Format "2006-01-02T15:04:05-07:00" }}">{{ .Date.Format .Site.Params.postMetaDateFormat }}</time>
     <span class="post-meta-item">约 {{ .ReadingTime }} 分钟</span>
     <div class="post-meta-item post-meta-tags" role="group" aria-label="标签">
-        {{ partial "utils/taxonomy-links.html" (dict "$" . "class" "post-meta-tag-link") }}
+        {{ partial "components/taxonomy-links.html" (dict "$" . "class" "post-meta-tag-link") }}
     </div>
 </div>

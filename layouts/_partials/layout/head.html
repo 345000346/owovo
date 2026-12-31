@@ -34,9 +34,9 @@
     {{- $title := partial "utils/title.html" (dict "$" . "title" .Title) -}}
     <title>{{ $title.title }}</title>
 
-    {{- partial "style.html" . }}
+    {{- partial "head/style.html" . }}
 
-    {{ partial "script.html" . }}
+    {{ partial "head/script.html" . }}
 
     {{- $description := .Description -}}
     {{- if not $description -}}
@@ -63,5 +63,5 @@
 
     {{- if ne .Kind "404" }}
         <link rel="canonical" href="{{ $pageURL }}" />
-        {{ partial "utils/seo.html" (dict "$" $ "description" $description "pageURL" $pageURL "title" $title.rawTitle) }}
+        {{ partial "head/seo.html" (dict "$" $ "description" $description "pageURL" $pageURL "title" $title.rawTitle) }}
     {{- end }}

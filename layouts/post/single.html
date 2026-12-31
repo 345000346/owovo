@@ -14,7 +14,7 @@
 
                 {{- if $hasTOC -}}
                     <div data-pagefind-ignore>
-                        {{ partial "utils/toc.html" (dict "$" . "variant" "mobile") }}
+                        {{ partial "components/toc.html" (dict "$" . "variant" "mobile") }}
                     </div>
                 {{- end -}}
 
@@ -36,7 +36,7 @@
 
             {{- if $hasTOC -}}
                 <aside class="toc-sidebar" aria-label="文章目录" data-pagefind-ignore>
-                    {{ partial "utils/toc.html" (dict "$" . "variant" "desktop") }}
+                    {{ partial "components/toc.html" (dict "$" . "variant" "desktop") }}
                 </aside>
             {{- end -}}
         </div>

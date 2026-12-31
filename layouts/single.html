@@ -9,7 +9,7 @@
                 </header>
 
                 {{- if $hasTOC -}}
-                    {{ partial "utils/toc.html" (dict "$" . "variant" "mobile") }}
+                    {{ partial "components/toc.html" (dict "$" . "variant" "mobile") }}
                 {{- end -}}
 
                 <div
@@ -24,7 +24,7 @@
 
             {{- if $hasTOC -}}
                 <aside class="toc-sidebar" aria-label="页面目录">
-                    {{ partial "utils/toc.html" (dict "$" . "variant" "desktop") }}
+                    {{ partial "components/toc.html" (dict "$" . "variant" "desktop") }}
                 </aside>
             {{- end -}}
         </div>
