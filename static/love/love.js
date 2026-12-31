@@ -1,5 +1,5 @@
 /**
- * 纪念册交互：系统主题跟随与切换、相爱计时器、正序编年渲染、滚动揭示、目录高亮。
+ * 纪念册交互：系统主题跟随与切换、相爱计时器、正序编年渲染、岁末信件弹窗、滚动揭示、目录高亮。
  * 独立于 Hugo 的静态项目，仅随仓库 static/ 原样发布。
  * 与 static/love.html 内联 FOUC 脚本的主题契约（须同步）：
  *   - localStorage key: "love-theme"（仅存手动覆盖值 "light" | "dark"，缺省跟随系统）
@@ -10,7 +10,7 @@
  *   - <h1> 与 data-pagefind-ignore 必须保留
  *   - 不得引入 Pagefind 正文标记、修改日期元数据，或协议过滤占位符字样
  */
-import { love } from "./data.js?v=20261205-3";
+import { love, loveLetter } from "./data.js?v=20261231";
 
 const DAY_MS = 1000 * 60 * 60 * 24;
 const TARGET_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -414,6 +414,7 @@ function renderTimeline() {
     item.className = "timeline-item";
     if (tone === "major") item.classList.add("timeline-item--major");
     if (tone === "quiet") item.classList.add("timeline-item--quiet");
+    if (event.letter) item.classList.add("timeline-item--letter");
 
     const baseId = `e-${event.date}`;
     let itemId = baseId;
@@ -455,9 +456,49 @@ function renderTimeline() {
     body.className = "timeline-body";
     const title = document.createElement("h3");
     title.textContent = event.title;
-    const p = document.createElement("p");
-    p.textContent = event.body;
-    body.append(title, p);
+
+    if (event.letter) {
+      const card = document.createElement("article");
+      card.className = "timeline-letter-card";
+
+      const to = document.createElement("span");
+      to.className = "letter-card-to";
+      to.textContent = "致 红红猪猪 · 岁末专递";
+
+      const seal = document.createElement("span");
+      seal.className = "wax-seal-disc envelope-mini-seal";
+      seal.setAttribute("aria-hidden", "true");
+      seal.textContent = "启";
+
+      const excerpt = document.createElement("p");
+      excerpt.className = "letter-card-excerpt";
+      excerpt.textContent = event.body;
+
+      const cta = document.createElement("div");
+      cta.className = "letter-card-cta";
+      const ctaLabel = document.createElement("span");
+      ctaLabel.textContent = "拆开火漆读信";
+      const ctaArrow = document.createElement("span");
+      ctaArrow.setAttribute("aria-hidden", "true");
+      ctaArrow.textContent = "→";
+      cta.append(ctaLabel, ctaArrow);
+
+      const openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = "timeline-letter-open";
+      openBtn.dataset.openLetter = "";
+      openBtn.setAttribute(
+        "aria-label",
+        `拆开信件：${event.title}（2026年12月31日，共 12 段心里话）`,
+      );
+
+      card.append(to, seal, title, excerpt, cta, openBtn);
+      body.append(card);
+    } else {
+      const p = document.createElement("p");
+      p.textContent = event.body;
+      body.append(title, p);
+    }
 
     item.append(meta, body);
     fragment.append(item);
@@ -494,7 +535,6 @@ function renderTimeline() {
       const link = document.createElement("a");
       link.className = "timeline-year-link";
       link.href = `#${id}`;
-      link.setAttribute("aria-label", `${year} 年，${count} 记`);
       const sup = document.createElement("sup");
       sup.setAttribute("aria-hidden", "true");
       sup.textContent = String(count);
@@ -504,6 +544,197 @@ function renderTimeline() {
     yearsNav.replaceChildren(navFragment);
     yearsNav.hidden = false;
   }
+}
+
+function setupLoveLetterModal() {
+  const dialog = document.getElementById("letterDialog");
+  const openButtons = document.querySelectorAll("[data-open-letter]");
+  if (!dialog || !openButtons.length) return;
+
+  const envelope = dialog.querySelector("[data-letter-envelope]");
+  const sheet = dialog.querySelector("[data-letter-sheet]");
+  const scrollEl = dialog.querySelector("[data-letter-scroll]");
+  const contentEl = dialog.querySelector("[data-letter-content]");
+  const unsealBtn = dialog.querySelector("[data-unseal-letter]");
+  const resealBtn = dialog.querySelector("[data-reseal-letter]");
+  const closeButtons = dialog.querySelectorAll("[data-close-letter]");
+  if (
+    !envelope ||
+    !sheet ||
+    !scrollEl ||
+    !contentEl ||
+    !unsealBtn ||
+    !resealBtn ||
+    !closeButtons.length
+  ) {
+    return;
+  }
+
+  let lastTrigger = null;
+  let pointerDownOutside = false;
+
+  const fillLetterContent = () => {
+    if (contentEl.childElementCount > 0) return;
+    const frag = document.createDocumentFragment();
+
+    const redHead = document.createElement("div");
+    redHead.className = "b-letter-red-head";
+    const kicker = document.createElement("p");
+    kicker.textContent = "岁末手札 · 见字如面";
+    const heading = document.createElement("h2");
+    heading.id = "bLetterTitle";
+    heading.tabIndex = -1;
+    heading.textContent = loveLetter.title || "";
+    redHead.append(kicker, heading);
+    frag.append(redHead);
+
+    if (loveLetter.salutation) {
+      const salutation = document.createElement("p");
+      salutation.className = "letter-salutation";
+      salutation.textContent = loveLetter.salutation;
+      frag.append(salutation);
+    }
+
+    (loveLetter.paragraphs || []).forEach((text) => {
+      const p = document.createElement("p");
+      p.className = "letter-body-p";
+      p.textContent = text;
+      frag.append(p);
+    });
+
+    const signoff = document.createElement("div");
+    signoff.className = "letter-signoff";
+    const name = document.createElement("span");
+    name.className = "letter-sign-name";
+    name.textContent = loveLetter.signoff || "";
+    const stamp = document.createElement("span");
+    stamp.className = "seal-stamp";
+    stamp.setAttribute("aria-hidden", "true");
+    stamp.textContent = "奇";
+    name.append(stamp);
+    const dateLine = document.createElement("span");
+    dateLine.className = "letter-sign-date";
+    dateLine.textContent = loveLetter.date || "";
+    signoff.append(name, dateLine);
+    frag.append(signoff);
+
+    contentEl.replaceChildren(frag);
+  };
+
+  const showEnvelope = (focusSeal = true) => {
+    sheet.hidden = true;
+    envelope.hidden = false;
+    dialog.setAttribute("aria-labelledby", "envLetterTitle");
+    sheet.classList.remove("is-unfolding");
+    if (focusSeal) unsealBtn.focus({ preventScroll: true });
+  };
+
+  const showSheet = (animate) => {
+    fillLetterContent();
+    envelope.hidden = true;
+    sheet.hidden = false;
+    dialog.setAttribute("aria-labelledby", "bLetterTitle");
+    scrollEl.scrollTop = 0;
+    sheet.classList.remove("is-unfolding");
+    if (animate && !prefersReducedMotion()) {
+      void sheet.offsetWidth;
+      sheet.classList.add("is-unfolding");
+    }
+    dialog
+      .querySelector("[data-letter-sheet] [data-close-letter]")
+      ?.focus({ preventScroll: true });
+  };
+
+  const closeLetter = () => {
+    if (typeof dialog.close === "function" && dialog.open) dialog.close();
+    else dialog.removeAttribute("open");
+    document.documentElement.classList.remove("letter-modal-open");
+    showEnvelope(false);
+  };
+
+  const isOutsideDialog = (event) => {
+    const rect = dialog.getBoundingClientRect();
+    return (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    );
+  };
+
+  openButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      lastTrigger = btn;
+      showEnvelope(false);
+      try {
+        if (typeof dialog.showModal === "function") {
+          if (!dialog.open) dialog.showModal();
+        } else {
+          dialog.setAttribute("open", "");
+        }
+      } catch (error) {
+        console.error("信件弹窗打开失败", error);
+        return;
+      }
+      document.documentElement.classList.add("letter-modal-open");
+      unsealBtn.focus({ preventScroll: true });
+    });
+  });
+
+  unsealBtn.addEventListener("click", () => showSheet(true));
+  resealBtn.addEventListener("click", () => showEnvelope(true));
+  closeButtons.forEach((btn) =>
+    btn.addEventListener("click", () => closeLetter()),
+  );
+
+  dialog.addEventListener("close", () => {
+    document.documentElement.classList.remove("letter-modal-open");
+    showEnvelope(false);
+    if (lastTrigger && document.contains(lastTrigger)) {
+      lastTrigger.focus({ preventScroll: true });
+    }
+  });
+
+  dialog.addEventListener("pointerdown", (event) => {
+    pointerDownOutside = isOutsideDialog(event);
+  });
+  dialog.addEventListener("pointerup", (event) => {
+    if (pointerDownOutside && isOutsideDialog(event)) {
+      closeLetter();
+    }
+    pointerDownOutside = false;
+  });
+  dialog.addEventListener("pointercancel", () => {
+    pointerDownOutside = false;
+  });
+
+  // 原生 <dialog> 在焦点位于末位可聚焦元素时按 Tab 会先把焦点交给文档根节点，
+  // 因此在这里直接圈闭，避免焦点环中途跳到页面 body。
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" || !dialog.open) return;
+    const focusables = Array.from(
+      dialog.querySelectorAll(
+        'button:not([hidden]):not([disabled]), [tabindex="0"]',
+      ),
+    ).filter((el) => el.getClientRects().length > 0);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || !dialog.contains(active)) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      }
+    } else if (
+      active === last ||
+      !dialog.contains(active) ||
+      active === document.body
+    ) {
+      event.preventDefault();
+      first.focus({ preventScroll: true });
+    }
+  });
 }
 
 function setupRevealAnimations() {
@@ -693,6 +924,7 @@ function init() {
   setupTheme();
   syncLoveStartDisplay();
   renderTimeline();
+  setupLoveLetterModal();
   setupTimer();
   setupRevealAnimations();
   setupTocSpy();
