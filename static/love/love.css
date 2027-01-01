@@ -10,7 +10,7 @@
   font-style: normal;
   font-weight: 200 900;
   font-display: swap;
-  src: url("/love/fonts/noto-serif-sc-subset.woff2?v=20261231") format("woff2");
+  src: url("/love/fonts/noto-serif-sc-subset.woff2?v=20270101") format("woff2");
 }
 
 @font-face {
@@ -18,7 +18,7 @@
   font-style: normal;
   font-weight: 300 700;
   font-display: swap;
-  src: url("/love/fonts/cormorant-garamond-subset.woff2?v=20261231")
+  src: url("/love/fonts/cormorant-garamond-subset.woff2?v=20270101")
     format("woff2");
 }
 
@@ -1648,13 +1648,7 @@ button:focus-visible {
   }
 }
 
-/* —— 2026 岁末信 · 火漆信封弹窗（方向 B） —— */
-/* 火漆印固定深朱砂底 #a33b2d 配宣纸白字：浅/深两模式下均保持 5.79:1 对比度，
-   不随深色主题 --vermilion 变浅而掉出 WCAG AA。 */
-html.letter-modal-open {
-  overflow: hidden;
-}
-
+/* —— 岁末信 · 时间线卡片 —— */
 .timeline-item--letter .timeline-letter-card {
   position: relative;
   max-width: 41rem;
@@ -1710,6 +1704,7 @@ html.letter-modal-open {
   color: var(--vermilion);
 }
 
+/* 火漆印固定深朱砂底配宣纸白字，不随深色主题的 --vermilion 变浅。 */
 .wax-seal-disc {
   display: inline-flex;
   align-items: center;
@@ -1782,6 +1777,11 @@ html.letter-modal-open {
   }
 }
 
+/* —— 岁末信 · 信封与信纸弹窗 —— */
+html.letter-modal-open {
+  overflow: hidden;
+}
+
 dialog.letter-dialog {
   font-family: var(--font-serif-body);
   color: var(--ink-body);
@@ -1800,10 +1800,6 @@ dialog.letter-dialog {
   background: transparent;
   overflow-x: hidden;
   overflow-y: auto;
-  box-shadow: none;
-}
-
-:root[data-theme="dark"] #letterDialog.letter-dialog--b {
   box-shadow: none;
 }
 
@@ -1898,7 +1894,7 @@ dialog.letter-dialog--b::backdrop {
   left: 0;
   right: 0;
   top: 0;
-  height: 52%;
+  height: 66%;
   pointer-events: none;
 }
 
@@ -2014,10 +2010,10 @@ dialog.letter-dialog--b::backdrop {
   top: 0.5rem;
   right: 0.5rem;
   z-index: 5;
-  background: var(--bg-subtle);
 }
 
 .b-letter-sheet {
+  position: relative;
   background: var(--bg-elevated);
   border: 1px solid var(--rule-strong);
   box-shadow: 0 32px 80px -24px rgba(20, 14, 10, 0.42);
@@ -2025,6 +2021,24 @@ dialog.letter-dialog--b::backdrop {
   max-height: calc(100dvh - 2rem);
   display: flex;
   flex-direction: column;
+}
+
+/* 正文下方还有内容时的纸色渐隐提示，滚到底即隐藏。 */
+.b-letter-sheet::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  height: 3.2rem;
+  background: linear-gradient(to bottom, transparent, var(--bg-elevated));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-out-quart);
+}
+
+.b-letter-sheet.can-scroll-more::after {
+  opacity: 1;
 }
 
 .b-letter-sheet[hidden] {
@@ -2061,21 +2075,44 @@ dialog.letter-dialog--b::backdrop {
   align-items: center;
 }
 
-.b-reseal-btn {
-  min-height: 2.25rem;
-  padding: 0 0.8rem;
+.b-reseal-btn,
+.letter-finish-btn {
   border: 1px solid var(--rule);
-  font-size: 0.8rem;
-  letter-spacing: 0.12em;
   color: var(--ink-soft);
   transition:
     color 200ms var(--ease-out-quart),
-    border-color 200ms var(--ease-out-quart);
+    border-color 200ms var(--ease-out-quart),
+    background-color 200ms var(--ease-out-quart);
 }
 
-.b-reseal-btn:hover {
+.b-reseal-btn:hover,
+.letter-finish-btn:hover {
   color: var(--vermilion);
   border-color: var(--vermilion-line);
+}
+
+.b-reseal-btn {
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+}
+
+.letter-finish-btn {
+  /* 按钮和焦点轮廓始终在纸色渐隐之上。 */
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin: 2.2rem auto 0;
+  min-height: 2.75rem;
+  padding: 0.45rem 1.1rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  letter-spacing: 0.1em;
+}
+
+.letter-finish-btn:hover {
+  background: var(--vermilion-soft);
 }
 
 .b-letter-scroll {
@@ -2093,18 +2130,19 @@ dialog.letter-dialog--b::backdrop {
   margin: 0 auto;
 }
 
-.b-letter-red-head {
+/* —— 通用信件正文 —— */
+.letter-heading {
   text-align: center;
   margin-bottom: 2rem;
 }
 
-.b-letter-red-head p {
+.letter-heading p {
   font-size: 0.78rem;
   letter-spacing: 0.28em;
   color: var(--vermilion);
 }
 
-.b-letter-red-head h2 {
+.letter-heading h2 {
   font-size: clamp(1.45rem, 3.2vw, 1.85rem);
   font-weight: 500;
   letter-spacing: 0.1em;
@@ -2112,7 +2150,7 @@ dialog.letter-dialog--b::backdrop {
   margin-top: 0.55rem;
 }
 
-.b-letter-red-head::after {
+.letter-heading::after {
   content: "";
   display: block;
   width: 4rem;
@@ -2211,25 +2249,32 @@ dialog.letter-dialog--b::backdrop {
     max-height: calc(100dvh - 1rem);
   }
 
-  .b-reseal-btn {
+  /* 窄屏精简顶栏为一行日期，给「收回信封」留出位置 */
+  .b-letter-bar {
+    gap: 0.6rem;
+    padding: 0.7rem 1rem;
+  }
+
+  .b-letter-bar-title,
+  .b-letter-bar-day {
     display: none;
+  }
+
+  .b-reseal-btn {
+    padding: 0 0.65rem;
+    min-height: 2.75rem;
   }
 }
 
 /* 触屏把目录、回顶书签、年份条与主题切换按钮抬到 44px 触达下限 */
 @media (pointer: coarse) {
-  .toc-brand,
   .toc-list a,
   .timeline-year-link {
     min-height: 2.75rem;
   }
 
   .toc-brand,
-  .theme-toggle {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-  }
-
+  .theme-toggle,
   dialog.letter-dialog .icon-btn,
   dialog.letter-dialog .b-reseal-btn,
   .wax-seal-btn {
@@ -2417,8 +2462,7 @@ dialog.letter-dialog--b::backdrop {
     break-inside: avoid;
   }
 
-  dialog.letter-dialog,
-  dialog.letter-dialog:not([open]) {
+  dialog.letter-dialog {
     display: none !important;
   }
 
