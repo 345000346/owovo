@@ -63,17 +63,17 @@
       rel="preload"
       as="font"
       type="font/woff2"
-      href="/love/fonts/noto-serif-sc-subset.woff2?v=20261231"
+      href="/love/fonts/noto-serif-sc-subset.woff2?v=20270101"
       crossorigin
     />
     <link
       rel="preload"
       as="font"
       type="font/woff2"
-      href="/love/fonts/cormorant-garamond-subset.woff2?v=20261231"
+      href="/love/fonts/cormorant-garamond-subset.woff2?v=20270101"
       crossorigin
     />
-    <link rel="stylesheet" href="/love/love.css?v=20261231" />
+    <link rel="stylesheet" href="/love/love.css?v=20270101" />
   </head>
   <body data-pagefind-ignore>
     <div class="paper-grain" aria-hidden="true"></div>
@@ -425,7 +425,7 @@
           <div class="b-env-flap" aria-hidden="true">
             <svg viewBox="0 0 530 170" preserveAspectRatio="none" focusable="false">
               <path
-                d="M0 0 L265 160 L530 0 Z"
+                d="M0 0 V64 L265 160 L530 64 V0 Z"
                 fill="var(--bg-elevated)"
                 stroke="var(--rule-strong)"
                 stroke-width="1.2"
@@ -456,7 +456,7 @@
           </button>
           <div class="b-env-topline">
             <span>寄自 · 奇奇猪</span>
-            <span>2026.12.31</span>
+            <span data-letter-date>2026.12.31</span>
           </div>
           <div class="b-env-address">
             <p>亲启 · 仅此一封</p>
@@ -474,16 +474,18 @@
             <span class="b-env-hint">轻触火漆 · 拆开这封信</span>
           </div>
           <div class="b-env-bottom">
-            <span>相爱第 1967 天</span>
-            <span>共 12 段心里话</span>
+            <span data-letter-day-count>相爱第 1967 天</span>
+            <span data-letter-paragraph-count>共 12 段心里话</span>
           </div>
         </div>
 
         <div class="b-letter-sheet" data-letter-sheet hidden>
           <div class="b-letter-bar">
             <div class="b-letter-bar-left">
-              <p>2026.12.31 · 相爱第 1967 天</p>
-              <p class="b-letter-bar-title">给红红猪猪的一封信</p>
+              <p class="b-letter-bar-meta">
+                <span data-letter-date>2026.12.31</span><span class="b-letter-bar-day" data-letter-bar-day> · 相爱第 1967 天</span>
+              </p>
+              <p class="b-letter-bar-title" data-letter-bar-title>给红红猪猪的一封信</p>
             </div>
             <div class="b-letter-bar-actions">
               <button
@@ -539,14 +541,17 @@
             data-letter-scroll
             tabindex="0"
             role="region"
-            aria-label="信件正文，共十二段"
+            aria-label="信件正文，共 12 段"
           >
             <div class="b-letter-inner" data-letter-content></div>
+            <button type="button" class="letter-finish-btn" data-reseal-letter>
+              读完啦，把这封信收好
+            </button>
           </div>
         </div>
       </div>
     </dialog>
 
-    <script type="module" src="/love/love.js?v=20261231"></script>
+    <script type="module" src="/love/love.js?v=20270101"></script>
   </body>
 </html>

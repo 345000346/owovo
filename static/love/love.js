@@ -10,7 +10,7 @@
  *   - <h1> 与 data-pagefind-ignore 必须保留
  *   - 不得引入 Pagefind 正文标记、修改日期元数据，或协议过滤占位符字样
  */
-import { love, loveLetter } from "./data.js?v=20261231";
+import { love, loveLetter } from "./data.js?v=20270101";
 
 const DAY_MS = 1000 * 60 * 60 * 24;
 const TARGET_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -40,6 +40,11 @@ const darkSchemeQuery = matchMediaSafe("(prefers-color-scheme: dark)");
 const startAt = love.startAt || "";
 const startDate = startAt ? new Date(startAt) : null;
 const startDisplay = formatStartDisplay(startAt);
+const letterDate = parseLetterDate(loveLetter.date);
+const letterRecipient = loveLetter.recipient ? `致 ${loveLetter.recipient}` : "";
+const letterParagraphs = loveLetter.paragraphs || [];
+const paragraphCount = letterParagraphs.length ? `共 ${letterParagraphs.length} 段` : "";
+const letterCountLabel = paragraphCount ? `${paragraphCount}心里话` : "";
 
 let timerRoot = null;
 let timerNodes = null;
@@ -220,12 +225,13 @@ function diffCalendar(from, to) {
   const hours = Math.floor(afterDays / (1000 * 60 * 60));
   const minutes = Math.floor((afterDays % (1000 * 60 * 60)) / (1000 * 60));
   const seconds = Math.floor((afterDays % (1000 * 60)) / 1000);
-  const totalDays = daysBetween(from, to) + 1;
+  const totalDays = countDaysInclusive(from, to);
 
   return { years, days, hours, minutes, seconds, totalDays };
 }
 
-function daysBetween(from, to) {
+// 起始日算第 1 天，按东八区的日历日期计数。
+function countDaysInclusive(from, to) {
   const fromWall = toTargetWallTime(from);
   const toWall = toTargetWallTime(to);
   const fromUtc = Date.UTC(
@@ -238,7 +244,7 @@ function daysBetween(from, to) {
     toWall.getUTCMonth(),
     toWall.getUTCDate(),
   );
-  return Math.round((toUtc - fromUtc) / DAY_MS);
+  return Math.round((toUtc - fromUtc) / DAY_MS) + 1;
 }
 
 function parseEventDate(dateStr) {
@@ -382,7 +388,7 @@ function createTimelineMeta(event) {
   );
   date.append(time);
 
-  const day = daysBetween(startDate, event.eventDate) + 1;
+  const day = countDaysInclusive(startDate, event.eventDate);
   meta.append(date, createElement("p", "timeline-days", `相爱第 ${day} 天`));
   return meta;
 }
@@ -400,12 +406,17 @@ function createLetterCard(event) {
   const openBtn = createElement("button", "timeline-letter-open");
   openBtn.type = "button";
   openBtn.dataset.openLetter = "";
+  const details = [letterDate?.label, letterCountLabel].filter(Boolean).join("，");
   openBtn.setAttribute(
     "aria-label",
-    `拆开信件：${event.title}（2026年12月31日，共 12 段心里话）`,
+    `拆开信件：${event.title}${details ? `（${details}）` : ""}`,
   );
   card.append(
-    createElement("span", "letter-card-to", "致 红红猪猪 · 岁末专递"),
+    createElement(
+      "span",
+      "letter-card-to",
+      [letterRecipient, loveLetter.cardLabel].filter(Boolean).join(" · "),
+    ),
     seal,
     createElement("h3", "", event.title),
     createElement("p", "letter-card-excerpt", event.body),
@@ -519,30 +530,73 @@ function renderTimeline() {
   }
 }
 
+// 保留落款原文，按东八区回读日期，拒绝被 Date.UTC 自动进位的无效日期。
+function parseLetterDate(value) {
+  const label = String(value || "").trim();
+  const iso = label.replace(
+    /^(\d{4})年(\d{1,2})月(\d{1,2})日$/,
+    (_, year, month, day) => `${year}-${pad2(month)}-${pad2(day)}`,
+  );
+  const date = parseEventDate(iso);
+  if (!date || toTargetWallTime(date).toISOString().slice(0, 10) !== iso) {
+    return null;
+  }
+  return { date, label, dotDate: formatDotDate(iso) };
+}
+
+function syncLetterMeta(dialog, scrollEl) {
+  const day =
+    letterDate && isValidDate(startDate)
+      ? countDaysInclusive(startDate, letterDate.date)
+      : 0;
+  const setText = (selector, text) => {
+    for (const el of dialog.querySelectorAll(selector)) {
+      if (el.textContent !== text) el.textContent = text;
+    }
+  };
+  const dayLabel = day > 0 ? `相爱第 ${day} 天` : "";
+  setText("[data-letter-date]", letterDate?.dotDate || "");
+  setText("[data-letter-day-count]", dayLabel);
+  setText("[data-letter-bar-day]", dayLabel ? ` · ${dayLabel}` : "");
+  setText("[data-letter-paragraph-count]", letterCountLabel);
+  setText("[data-letter-bar-title]", loveLetter.title || "");
+  setText("#envLetterTitle", letterRecipient || "一封信");
+  scrollEl.setAttribute(
+    "aria-label",
+    paragraphCount ? `信件正文，${paragraphCount}` : "信件正文",
+  );
+}
+
 function fillLetterContent(contentEl) {
   if (contentEl.childElementCount) return;
   const frag = document.createDocumentFragment();
-  const redHead = createElement("div", "letter-heading");
-  const heading = createElement("h2", "", loveLetter.title);
+  const headingBlock = createElement("div", "letter-heading");
+  const eyebrow = loveLetter.eyebrow || "岁末手札 · 见字如面";
+  if (loveLetter.title) headingBlock.append(createElement("p", "", eyebrow));
+  const heading = createElement("h2", "", loveLetter.title || eyebrow);
   heading.id = "bLetterTitle";
   heading.tabIndex = -1;
-  redHead.append(createElement("p", "", "岁末手札 · 见字如面"), heading);
-  frag.append(redHead);
+  headingBlock.append(heading);
+  frag.append(headingBlock);
 
   if (loveLetter.salutation) {
     frag.append(createElement("p", "letter-salutation", loveLetter.salutation));
   }
-  for (const text of loveLetter.paragraphs || []) {
+  for (const text of letterParagraphs) {
     frag.append(createElement("p", "letter-body-p", text));
   }
 
   const signoff = createElement("div", "letter-signoff");
   const name = createElement("span", "letter-sign-name", loveLetter.signoff);
-  const stamp = createElement("span", "seal-stamp", "奇");
+  const stamp = createElement("span", "seal-stamp", loveLetter.sealChar || "奇");
   stamp.setAttribute("aria-hidden", "true");
   name.append(stamp);
-  signoff.append(name, createElement("span", "letter-sign-date", loveLetter.date));
+  signoff.append(name);
+  if (letterDate) {
+    signoff.append(createElement("span", "letter-sign-date", letterDate.label));
+  }
   frag.append(signoff);
+
   contentEl.replaceChildren(frag);
 }
 
@@ -556,7 +610,7 @@ function setupLoveLetterModal() {
   const scrollEl = dialog.querySelector("[data-letter-scroll]");
   const contentEl = dialog.querySelector("[data-letter-content]");
   const unsealBtn = dialog.querySelector("[data-unseal-letter]");
-  const resealBtn = dialog.querySelector("[data-reseal-letter]");
+  const resealButtons = dialog.querySelectorAll("[data-reseal-letter]");
   const closeButtons = dialog.querySelectorAll("[data-close-letter]");
   if (
     !envelope ||
@@ -564,7 +618,7 @@ function setupLoveLetterModal() {
     !scrollEl ||
     !contentEl ||
     !unsealBtn ||
-    !resealBtn ||
+    !resealButtons.length ||
     !closeButtons.length
   ) {
     return;
@@ -573,25 +627,31 @@ function setupLoveLetterModal() {
   let lastTrigger = null;
   let pointerDownOutside = false;
 
+  syncLetterMeta(dialog, scrollEl);
+
+  const updateScrollHint = () => {
+    if (sheet.hidden) return;
+    const remaining =
+      scrollEl.scrollHeight - scrollEl.clientHeight - scrollEl.scrollTop;
+    sheet.classList.toggle("can-scroll-more", remaining > 1);
+  };
+
   const showEnvelope = (focusSeal = true) => {
     sheet.hidden = true;
     envelope.hidden = false;
     dialog.setAttribute("aria-labelledby", "envLetterTitle");
-    sheet.classList.remove("is-unfolding");
+    sheet.classList.remove("is-unfolding", "can-scroll-more");
     if (focusSeal) unsealBtn.focus({ preventScroll: true });
   };
 
-  const showSheet = (animate) => {
+  const showSheet = () => {
     fillLetterContent(contentEl);
     envelope.hidden = true;
     sheet.hidden = false;
     dialog.setAttribute("aria-labelledby", "bLetterTitle");
     scrollEl.scrollTop = 0;
-    sheet.classList.remove("is-unfolding");
-    if (animate && !prefersReducedMotion()) {
-      void sheet.offsetWidth;
-      sheet.classList.add("is-unfolding");
-    }
+    updateScrollHint();
+    if (!prefersReducedMotion()) sheet.classList.add("is-unfolding");
     dialog
       .querySelector("[data-letter-sheet] [data-close-letter]")
       ?.focus({ preventScroll: true });
@@ -633,8 +693,20 @@ function setupLoveLetterModal() {
     });
   });
 
-  unsealBtn.addEventListener("click", () => showSheet(true));
-  resealBtn.addEventListener("click", () => showEnvelope(true));
+  unsealBtn.addEventListener("click", showSheet);
+  resealButtons.forEach((btn) =>
+    btn.addEventListener("click", () => showEnvelope()),
+  );
+  scrollEl.addEventListener("scroll", updateScrollHint, { passive: true });
+  // 字体加载会改变正文行数，但不一定触发窗口缩放。
+  if ("ResizeObserver" in window) {
+    const observer = new ResizeObserver(updateScrollHint);
+    observer.observe(contentEl);
+    observer.observe(scrollEl);
+  } else {
+    window.addEventListener("resize", updateScrollHint);
+    document.fonts?.ready.then(updateScrollHint);
+  }
 
   // 信封空白处也可拆封：排除关闭与火漆按钮（各自处理，避免重复触发），并忽略拖动位移。
   let envelopeDown = null;
@@ -645,6 +717,7 @@ function setupLoveLetterModal() {
     envelopeDown = null;
   });
   envelope.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
     const fromControl = Boolean(
       event.target.closest("[data-close-letter], [data-unseal-letter]"),
     );
@@ -656,11 +729,9 @@ function setupLoveLetterModal() {
       ) > 10;
     envelopeDown = null;
     if (fromControl || moved || envelope.hidden) return;
-    showSheet(true);
+    showSheet();
   });
-  closeButtons.forEach((btn) =>
-    btn.addEventListener("click", () => closeLetter()),
-  );
+  closeButtons.forEach((btn) => btn.addEventListener("click", closeLetter));
 
   dialog.addEventListener("close", () => {
     document.documentElement.classList.remove("letter-modal-open");

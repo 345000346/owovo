@@ -10,7 +10,7 @@
   font-style: normal;
   font-weight: 200 900;
   font-display: swap;
-  src: url("/love/fonts/noto-serif-sc-subset.woff2?v=20261231") format("woff2");
+  src: url("/love/fonts/noto-serif-sc-subset.woff2?v=20270101") format("woff2");
 }
 
 @font-face {
@@ -18,7 +18,7 @@
   font-style: normal;
   font-weight: 300 700;
   font-display: swap;
-  src: url("/love/fonts/cormorant-garamond-subset.woff2?v=20261231")
+  src: url("/love/fonts/cormorant-garamond-subset.woff2?v=20270101")
     format("woff2");
 }
 
@@ -1894,7 +1894,7 @@ dialog.letter-dialog--b::backdrop {
   left: 0;
   right: 0;
   top: 0;
-  height: 52%;
+  height: 66%;
   pointer-events: none;
 }
 
@@ -2010,10 +2010,10 @@ dialog.letter-dialog--b::backdrop {
   top: 0.5rem;
   right: 0.5rem;
   z-index: 5;
-  background: var(--bg-subtle);
 }
 
 .b-letter-sheet {
+  position: relative;
   background: var(--bg-elevated);
   border: 1px solid var(--rule-strong);
   box-shadow: 0 32px 80px -24px rgba(20, 14, 10, 0.42);
@@ -2021,6 +2021,24 @@ dialog.letter-dialog--b::backdrop {
   max-height: calc(100dvh - 2rem);
   display: flex;
   flex-direction: column;
+}
+
+/* 正文下方还有内容时的纸色渐隐提示，滚到底即隐藏。 */
+.b-letter-sheet::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  height: 3.2rem;
+  background: linear-gradient(to bottom, transparent, var(--bg-elevated));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-out-quart);
+}
+
+.b-letter-sheet.can-scroll-more::after {
+  opacity: 1;
 }
 
 .b-letter-sheet[hidden] {
@@ -2057,21 +2075,44 @@ dialog.letter-dialog--b::backdrop {
   align-items: center;
 }
 
-.b-reseal-btn {
-  min-height: 2.25rem;
-  padding: 0 0.8rem;
+.b-reseal-btn,
+.letter-finish-btn {
   border: 1px solid var(--rule);
-  font-size: 0.8rem;
-  letter-spacing: 0.12em;
   color: var(--ink-soft);
   transition:
     color 200ms var(--ease-out-quart),
-    border-color 200ms var(--ease-out-quart);
+    border-color 200ms var(--ease-out-quart),
+    background-color 200ms var(--ease-out-quart);
 }
 
-.b-reseal-btn:hover {
+.b-reseal-btn:hover,
+.letter-finish-btn:hover {
   color: var(--vermilion);
   border-color: var(--vermilion-line);
+}
+
+.b-reseal-btn {
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+}
+
+.letter-finish-btn {
+  /* 按钮和焦点轮廓始终在纸色渐隐之上。 */
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin: 2.2rem auto 0;
+  min-height: 2.75rem;
+  padding: 0.45rem 1.1rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  letter-spacing: 0.1em;
+}
+
+.letter-finish-btn:hover {
+  background: var(--vermilion-soft);
 }
 
 .b-letter-scroll {
@@ -2208,8 +2249,20 @@ dialog.letter-dialog--b::backdrop {
     max-height: calc(100dvh - 1rem);
   }
 
-  .b-reseal-btn {
+  /* 窄屏精简顶栏为一行日期，给「收回信封」留出位置 */
+  .b-letter-bar {
+    gap: 0.6rem;
+    padding: 0.7rem 1rem;
+  }
+
+  .b-letter-bar-title,
+  .b-letter-bar-day {
     display: none;
+  }
+
+  .b-reseal-btn {
+    padding: 0 0.65rem;
+    min-height: 2.75rem;
   }
 }
 
