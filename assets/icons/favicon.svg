@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <style>
     .bg { fill: {{ .Site.Params.themeColor }}; stroke: hsl(80, 11%, 78%); }
-    .seal { fill: {{ .Site.Params.accentColor | default "hsl(8, 58%, 40%)" }}; }
+    .seal { fill: {{ .Site.Params.accentColor }}; }
     @media (prefers-color-scheme: dark) {
       .bg { fill: {{ .Site.Params.themeColorDark }}; stroke: hsl(100, 9%, 19%); }
-      .seal { fill: {{ .Site.Params.accentColorDark | default "hsl(13, 62%, 66%)" }}; }
+      .seal { fill: {{ .Site.Params.accentColorDark }}; }
     }
   </style>
   <rect class="bg" x="2" y="2" width="60" height="60" rx="10" stroke-width="2" />

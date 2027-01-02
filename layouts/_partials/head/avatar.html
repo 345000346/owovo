@@ -1,0 +1,4 @@
+{{- /* 同一源文件同时发布原地址和分享用 PNG。 */ -}}
+{{- $avatar := resources.Get "images/avatar.webp" -}}
+{{- $avatar.Publish -}}
+{{- return $avatar.Fill "512x512 png" -}}

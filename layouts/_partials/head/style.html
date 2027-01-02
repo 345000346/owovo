@@ -1,7 +1,7 @@
 {{/* 原生 CSS 管道：按 @layer 顺序合并 assets/css/*.css → Minify → Fingerprint（零 Sass）。 */}}
 {{- $cssFiles := slice
     (resources.Get "css/00-layers.css")
-    (resources.Get "css/01-tokens.css")
+    (resources.Get "css/01-tokens.css" | resources.ExecuteAsTemplate "css/tokens.css" .Site.Params)
     (resources.Get "css/02-base.css")
     (resources.Get "css/03-layout.css")
     (resources.Get "css/04-components.css")

@@ -4,8 +4,8 @@
     color-scheme: light dark;
 
     /* 冷灰绿纸面 / 墨绿暗底 + 阶梯墨色（全部 ≥ WCAG 2.2 AA） */
-    --color-primary: light-dark(hsl(8, 58%, 40%), hsl(13, 62%, 66%));
-    --color-bg: light-dark(hsl(69, 16%, 92%), hsl(105, 10%, 8%));
+    --color-primary: light-dark({{ .accentcolor }}, {{ .accentcolordark }});
+    --color-bg: light-dark({{ .themecolor }}, {{ .themecolordark }});
     --color-contrast-lower: light-dark(hsl(73, 15%, 88%), hsl(100, 10%, 11%));
     --color-contrast-low: light-dark(hsl(80, 11%, 78%), hsl(100, 9%, 19%));
     --color-contrast-medium: light-dark(hsl(90, 5%, 38%), hsl(84, 7%, 60%));

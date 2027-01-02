@@ -1,9 +1,9 @@
-{{- /* SEO：author / 社交兼容 OG (JPG/PNG + 尺寸) / Twitter / JSON-LD @graph (Person + WebSite + BlogPosting + BreadcrumbList)。 */ -}}
+{{- /* 分享卡片与结构化数据共用同一张图片和署名。 */ -}}
 {{- $ := index . "$" -}}
 {{- $description := .description -}}
 {{- $isPost := partial "utils/is-post.html" $ -}}
-{{- $title := .title | default (partial "utils/title.html" (dict "$" $ "title" $.Title)).rawTitle -}}
-{{- $pageURL := .pageURL | default $.Permalink -}}
+{{- $title := .title -}}
+{{- $pageURL := .pageURL -}}
 {{- $author := partial "utils/author.html" $ -}}
 {{- $baseURL := "" | absLangURL -}}
 {{- $personID := printf "%s#person" $baseURL -}}
@@ -18,44 +18,19 @@
     {{- $pubDate = dateFormat "2006-01-02T15:04:05-07:00" $.Date -}}
 {{- end -}}
 
-{{- /* OG/Twitter 图：转为社交爬虫普遍兼容的 JPG / PNG 并附带宽高与 MIME 类型。 */ -}}
-{{- $ogImages := slice -}}
-{{- $hasContentImage := false -}}
-
-{{- if $.Params.images -}}
-    {{- range $.Params.images -}}
-        {{- $ogImages = $ogImages | append (dict "url" (. | absURL)) -}}
-    {{- end -}}
-{{- else if $isPost -}}
-    {{- with $.Resources.ByType "image" -}}
-        {{- with index . 0 -}}
-            {{- $img := . -}}
-            {{- if in (slice "jpeg" "png" "webp" "tiff") $img.MediaType.SubType -}}
-                {{- $targetW := cond (gt $img.Width 1200) 1200 $img.Width -}}
-                {{- if or (gt $img.Width 1200) (in (slice "webp" "tiff") $img.MediaType.SubType) -}}
-                    {{- $img = $img.Resize (printf "%dx jpg q85" $targetW) -}}
-                {{- end -}}
-                {{- $ogImages = slice (dict "url" $img.Permalink "width" $img.Width "height" $img.Height "type" $img.MediaType.Type) -}}
-                {{- $hasContentImage = true -}}
+{{- $avatar := partialCached "head/avatar.html" $ -}}
+{{- $image := $avatar -}}
+{{- if $isPost -}}
+    {{- range $.Resources.ByType "image" -}}
+        {{- if in (slice "jpeg" "png" "webp" "tiff") .MediaType.SubType -}}
+            {{- $image = . -}}
+            {{- if or (gt .Width 1200) (in (slice "webp" "tiff") .MediaType.SubType) -}}
+                {{- $image = .Resize (printf "%dx jpg q85" (int (math.Min .Width 1200))) -}}
             {{- end -}}
+            {{- break -}}
         {{- end -}}
     {{- end -}}
 {{- end -}}
-
-{{- $avatarOgURL := "" -}}
-{{- with resources.Get "images/avatar.webp" -}}
-    {{- $avatarPng := .Fill "512x512 png" -}}
-    {{- $avatarOgURL = $avatarPng.Permalink -}}
-    {{- if not $ogImages -}}
-        {{- $ogImages = slice (dict "url" $avatarPng.Permalink "width" $avatarPng.Width "height" $avatarPng.Height "type" $avatarPng.MediaType.Type) -}}
-    {{- end -}}
-{{- else -}}
-    {{- $siteLogo := $.Site.Params.siteLogo | default $.Site.Params.author.avatar -}}
-    {{- if and (not $ogImages) $siteLogo -}}
-        {{- $ogImages = slice (dict "url" ($siteLogo | absURL)) -}}
-    {{- end -}}
-{{- end -}}
-
 {{- $license := "" -}}
 {{- with $author.copyright -}}
     {{- $license = . | plainify | htmlUnescape | replaceRE `^\[[^\]]+\]\(([^)]+)\)$` `$1` -}}
@@ -72,13 +47,11 @@
     {{- $ogLocale = printf "%s_%s" $ogLocale (upper (index $localeParts 1)) -}}
 {{- end -}}
 <meta property="og:locale" content="{{ $ogLocale }}" />
-{{- range $ogImages -}}
-    <meta property="og:image" content="{{ .url }}" />
-    <meta property="og:image:alt" content="{{ $title }}" />
-    {{- with .width }}<meta property="og:image:width" content="{{ . }}" />{{ end -}}
-    {{- with .height }}<meta property="og:image:height" content="{{ . }}" />{{ end -}}
-    {{- with .type }}<meta property="og:image:type" content="{{ . }}" />{{ end -}}
-{{- end -}}
+<meta property="og:image" content="{{ $image.Permalink }}" />
+<meta property="og:image:alt" content="{{ $title }}" />
+<meta property="og:image:width" content="{{ $image.Width }}" />
+<meta property="og:image:height" content="{{ $image.Height }}" />
+<meta property="og:image:type" content="{{ $image.MediaType.Type }}" />
 {{- if $isPost -}}
     <meta property="og:type" content="article" />
     <meta property="article:published_time" content="{{ $pubDate }}" />
@@ -94,17 +67,15 @@
 {{- end -}}
 
 {{- /* Twitter Cards */ -}}
-{{- if or $.Params.images $hasContentImage -}}
+{{- if ne $image.Permalink $avatar.Permalink -}}
     <meta name="twitter:card" content="summary_large_image" />
 {{- else -}}
     <meta name="twitter:card" content="summary" />
 {{- end -}}
 <meta name="twitter:title" content="{{ $title }}" />
 <meta name="twitter:description" content="{{ $description }}" />
-{{- with index $ogImages 0 -}}
-    <meta name="twitter:image" content="{{ .url }}" />
-    <meta name="twitter:image:alt" content="{{ $title }}" />
-{{- end -}}
+<meta name="twitter:image" content="{{ $image.Permalink }}" />
+<meta name="twitter:image:alt" content="{{ $title }}" />
 
 {{- /* JSON-LD @graph：个人博客以 Person 为主体（附 sameAs），文章页含 keywords 。 */ -}}
 {{- $sameAs := slice -}}
@@ -121,10 +92,8 @@
     "@id" $personID
     "name" ($.Site.Params.author.name | default $.Site.Title)
     "url" $baseURL
+    "image" $avatar.Permalink
 -}}
-{{- if $avatarOgURL -}}
-    {{- $sitePerson = merge $sitePerson (dict "image" $avatarOgURL) -}}
-{{- end -}}
 {{- if gt (len $sameAs) 0 -}}
     {{- $sitePerson = merge $sitePerson (dict "sameAs" $sameAs) -}}
 {{- end -}}
@@ -140,15 +109,10 @@
 -}}
 
 {{- $graph := slice $sitePerson $website -}}
-{{- $imageURLs := slice -}}
-{{- range $ogImages -}}
-    {{- $imageURLs = $imageURLs | append .url -}}
-{{- end -}}
-
 {{- if $isPost -}}
     {{- $postAuthor := dict "@id" $personID -}}
-    {{- if $.Params.author -}}
-        {{- $postAuthor = dict "@type" "Person" "name" $.Params.author -}}
+    {{- if $author.isRepost -}}
+        {{- $postAuthor = dict "@type" "Person" "name" $author.name -}}
     {{- end -}}
     {{- $posting := dict
         "@type" "BlogPosting"
@@ -164,10 +128,7 @@
         "isPartOf" (dict "@id" $websiteID)
         "mainEntityOfPage" (dict "@type" "WebPage" "@id" $pageURL)
     -}}
-    {{- if gt (len $imageURLs) 0 -}}
-        {{- $posting = merge $posting (dict "image" $imageURLs) -}}
-    {{- end -}}
-    {{- $posting = merge $posting (dict "keywords" $.Params.tags) -}}
+    {{- $posting = merge $posting (dict "image" (slice $image.Permalink) "keywords" $.Params.tags) -}}
     {{- with $license -}}
         {{- $posting = merge $posting (dict "license" .) -}}
     {{- end -}}

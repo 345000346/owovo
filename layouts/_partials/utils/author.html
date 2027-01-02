@@ -1,18 +1,5 @@
-{{/* 解析作者 dict（name / avatar / copyright）：页级 author 覆盖站点 params。 */}}
-{{- /* 转载（front matter 写 author: 或 source:）不继承站点的 avatar/copyright：
-       别人的文章不能误署本站作者或 CC 许可；漏填 author 时也不回落为本站作者。 */ -}}
-{{- $author := dict -}}
-{{- if .Params.author -}}
-    {{- $author = merge $author (dict "name" .Params.author) -}}
-{{- else if not .Params.source -}}
-    {{- with .Site.Params.author.name -}}
-        {{- $author = merge $author (dict "name" .) -}}
-    {{- end -}}
-    {{- with .Site.Params.author.avatar -}}
-        {{- $author = merge $author (dict "avatar" .) -}}
-    {{- end -}}
-    {{- with .Site.Copyright -}}
-        {{- $author = merge $author (dict "copyright" .) -}}
-    {{- end -}}
+{{- $author := dict "isRepost" false "name" .Site.Params.author.name "copyright" .Site.Copyright -}}
+{{- if or .Params.author .Params.source -}}
+    {{- $author = dict "isRepost" true "name" (.Params.author | default "") "source" (.Params.source | default "") -}}
 {{- end -}}
 {{- return $author -}}

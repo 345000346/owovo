@@ -1,6 +1,4 @@
-# 作者信息（avatar 兼作 JSON-LD / OG 默认图来源）
 author:
-  avatar: "/images/avatar.webp"
   name: "LIGT"
 
 # 浏览器地址栏与系统 UI 的主题色（同步用于 favicon.svg 模板与 theme-color meta）
