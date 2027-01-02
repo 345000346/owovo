@@ -10,7 +10,7 @@
 - `npm run build` 依次运行 `build:site`、`build:search` 和 `smoke`。生产构建须带 `--environment production`，确保 robots 与 Sitemap 使用正式域名。
 - 模板改动按 CI 运行 `npm run build:site -- --panicOnWarning --logLevel warn`，然后执行完整构建。Pagefind 的中文 stemming 提示可忽略，核对 `smoke-public: ok`。
 - `npm run test:e2e` 在构建后运行 Playwright 和 Axe 明暗双模式 WCAG 2.2 AA 扫描。默认使用 Edge，可设 `E2E_BROWSER`、`HEADED`、`E2E_PUBLIC_DIR`、`E2E_BASE_URL`。
-- GitHub Pages 工作流在 PR 上执行构建和检查，main 推送后部署。`baseURL` 与 `static/CNAME` 指向 `https://owovo.xyz`。`static/love.html` 和 `static/love/` 由作者独立维护。
+- GitHub Pages 工作流在 PR 和部署前用 Chromium 跑交互与无障碍检查，全部通过才上传 main 构建产物。`baseURL` 与 `static/CNAME` 指向 `https://owovo.xyz`。`static/love.html` 和 `static/love/` 由作者独立维护。
 
 ## 写作
 
@@ -26,7 +26,7 @@ tags: ["博客", "开发"]
 
 - 从 `config/_default/params.yaml` 的 `postTags` 选择主题，通常选一至两个。日期可用完整时间和时区。发布时移除 `draft: true`。
 - `description` 可覆盖自动摘要。可用 `<!--more-->` 划分摘要。文章按标题结构显示目录，用 `toc: false` 关闭。普通页用 `toc: true` 开启。
-- 转载注明 `source` 和 `author`。使用目录名控制地址，仅以 `date` 表示发表时间。
+- 转载发布时必须同时填写 `source` 和 `author`，原创省略两者。使用目录名控制地址，仅以 `date` 表示发表时间。分享图自动选文章包首张支持的图片，缺图回退到 `assets/images/avatar.webp`。
 - 图片放在文章目录，用 Markdown 引用。`{data-eager=true}` 用于首屏关键图，`{data-no-dark-filter=true}` 用于暗色下保持原亮度的截图。提示块支持 GitHub Alerts。
 
 ## 页面与交互
