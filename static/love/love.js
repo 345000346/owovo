@@ -10,7 +10,7 @@
  *   - <h1> 与 data-pagefind-ignore 必须保留
  *   - 不得引入 Pagefind 正文标记、修改日期元数据，或协议过滤占位符字样
  */
-import { love, loveLetter } from "./data.js?v=20270101";
+import { love, loveLetter } from "./data.js?v=20270102-3";
 
 const DAY_MS = 1000 * 60 * 60 * 24;
 const TARGET_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -300,7 +300,7 @@ function updateTimer() {
     if (!node) return;
     if (lastTimerValues && lastTimerValues[key] === next[key]) return;
     node.textContent = next[key];
-    if (shouldAnimate) animateDigit(node);
+    if (shouldAnimate && key !== "seconds") animateDigit(node);
   });
 
   lastTimerValues = next;
@@ -629,6 +629,23 @@ function setupLoveLetterModal() {
 
   syncLetterMeta(dialog, scrollEl);
 
+  const lockModalScroll = () => {
+    const root = document.documentElement;
+    const body = document.body;
+    const scrollbarWidth = Math.max(
+      0,
+      window.innerWidth - (body ? body.clientWidth : root.clientWidth),
+    );
+    root.style.setProperty("--scrollbar-comp", `${scrollbarWidth}px`);
+    root.classList.add("letter-modal-open");
+  };
+
+  const unlockModalScroll = () => {
+    const root = document.documentElement;
+    root.classList.remove("letter-modal-open");
+    root.style.removeProperty("--scrollbar-comp");
+  };
+
   const updateScrollHint = () => {
     if (sheet.hidden) return;
     const remaining =
@@ -660,7 +677,7 @@ function setupLoveLetterModal() {
   const closeLetter = () => {
     if (typeof dialog.close === "function" && dialog.open) dialog.close();
     else dialog.removeAttribute("open");
-    document.documentElement.classList.remove("letter-modal-open");
+    unlockModalScroll();
     showEnvelope(false);
   };
 
@@ -688,7 +705,7 @@ function setupLoveLetterModal() {
         console.error("信件弹窗打开失败", error);
         return;
       }
-      document.documentElement.classList.add("letter-modal-open");
+      lockModalScroll();
       unsealBtn.focus({ preventScroll: true });
     });
   });
@@ -734,7 +751,7 @@ function setupLoveLetterModal() {
   closeButtons.forEach((btn) => btn.addEventListener("click", closeLetter));
 
   dialog.addEventListener("close", () => {
-    document.documentElement.classList.remove("letter-modal-open");
+    unlockModalScroll();
     showEnvelope(false);
     if (lastTrigger && document.contains(lastTrigger)) {
       lastTrigger.focus({ preventScroll: true });
