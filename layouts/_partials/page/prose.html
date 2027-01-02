@@ -1,0 +1,48 @@
+{{- $isPost := partial "utils/is-post.html" . -}}
+{{- $enabled := $isPost -}}
+{{- if isset .Params "toc" -}}
+    {{- $enabled = .Params.toc -}}
+{{- end -}}
+{{- $hasTOC := and $enabled (findRE `<li>` .TableOfContents 1) -}}
+<main class="main single" id="main">
+    <div class="article-shell{{ if $hasTOC }} has-toc{{ end }}">
+        <article class="article-main"{{ if $isPost }} data-pagefind-body{{ end }}>
+            <header class="article-head">
+                <h1 class="post-title"{{ if $isPost }} data-pagefind-meta="title"{{ end }}>{{ (partial "utils/title.html" (dict "$" . "title" .Title)).htmlTitle }}</h1>
+                {{ if $isPost }}{{ partial "components/post-meta.html" . }}{{ end }}
+            </header>
+            {{- if $hasTOC -}}
+                <div data-pagefind-ignore>
+                    {{ partial "components/toc.html" (dict "$" . "variant" "mobile") }}
+                </div>
+            {{- end -}}
+            <div class="prose" data-copy-label="复制" data-copied-label="已复制" data-copy-failed-label="复制失败">
+                {{ .Content }}
+            </div>
+            {{- if $isPost -}}
+                {{- $author := partial "utils/author.html" . -}}
+                <div class="article-foot" data-pagefind-ignore>
+                    {{- with $author.source }}
+                        {{ with $author.name }}<p>原作者 · {{ . }}</p>{{ end }}
+                        <p><a href="{{ . }}" target="_blank" rel="external noopener noreferrer">转载来源</a></p>
+                    {{ end -}}
+                    <a href="/">返回首页</a>
+                </div>
+            {{- end -}}
+        </article>
+        {{- if $hasTOC -}}
+            <aside class="toc-sidebar" aria-label="{{ cond $isPost "文章目录" "页面目录" }}" data-pagefind-ignore>
+                {{ partial "components/toc.html" (dict "$" . "variant" "desktop") }}
+            </aside>
+        {{- end -}}
+    </div>
+</main>
+<dialog id="image-lightbox" class="image-lightbox" aria-label="查看大图">
+    <div class="lightbox-toolbar">
+        <span class="lightbox-caption" id="lightbox-caption"></span>
+        <button type="button" class="search-dialog-close" data-lightbox-close aria-label="关闭大图">关闭</button>
+    </div>
+    <div class="lightbox-stage">
+        <img class="lightbox-img" id="lightbox-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="" />
+    </div>
+</dialog>

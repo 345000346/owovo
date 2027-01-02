@@ -82,4 +82,9 @@ export function initCodeCopy() {
     }, 1800);
     timers.set(button, timer);
   });
+
+  // 复制事件绑定完成后再展示按钮。
+  prose.querySelectorAll(".copy-button[hidden]").forEach((button) => {
+    button.hidden = false;
+  });
 }

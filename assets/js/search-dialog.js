@@ -1,38 +1,12 @@
-/** 文章全文搜索。首次输入时加载 Pagefind，输入变化立即作废旧请求。 */
-const BATCH_SIZE = 12;
-const DEBOUNCE_MS = 180;
+/** 文章全文搜索入口：对话框交互与键盘导航；Pagefind 查询与结果渲染位于 search/。 */
+import {
+  BATCH_SIZE,
+  searchArticles,
+  fetchResultBatch,
+} from "./search/query.js";
+import { appendResultItems } from "./search/render.js";
 
-/**
- * 将 Pagefind excerpt 安全转为 DOM 片段：仅允许 <mark> 标签，防止任意 HTML 注入。
- */
-function appendSafeExcerpt(container, htmlText) {
-  if (!htmlText) {
-    return;
-  }
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(`<div>${htmlText}</div>`, "text/html");
-  const source = doc.body.firstElementChild;
-  if (!source) {
-    return;
-  }
-  const walk = (node, target) => {
-    for (const child of node.childNodes) {
-      if (child.nodeType === Node.TEXT_NODE) {
-        target.append(document.createTextNode(child.textContent || ""));
-      } else if (
-        child.nodeType === Node.ELEMENT_NODE &&
-        child.tagName === "MARK"
-      ) {
-        const mark = document.createElement("mark");
-        mark.textContent = child.textContent || "";
-        target.append(mark);
-      } else if (child.nodeType === Node.ELEMENT_NODE) {
-        walk(child, target);
-      }
-    }
-  };
-  walk(source, container);
-}
+const DEBOUNCE_MS = 180;
 
 function isEditableElement(el) {
   if (!(el instanceof Element)) {
@@ -57,6 +31,7 @@ function initSearchDialog() {
 
   if (
     !(dialog instanceof HTMLDialogElement) ||
+    typeof dialog.showModal !== "function" ||
     !(input instanceof HTMLInputElement) ||
     !resultsEl ||
     !statusEl
@@ -87,7 +62,7 @@ function initSearchDialog() {
       item.setAttribute("aria-selected", String(selected));
       if (selected) {
         input.setAttribute("aria-activedescendant", item.id);
-        item.scrollIntoView({ block: "nearest" });
+        item.scrollIntoView({ block: "nearest", behavior: "instant" });
       }
     });
   }
@@ -101,9 +76,7 @@ function initSearchDialog() {
 
   async function runSearch(query, seq) {
     try {
-      const pf = await import("/pagefind/pagefind.js");
-      if (seq !== searchSeq) return;
-      const { results } = await pf.search(query);
+      const results = await searchArticles(query);
       if (seq !== searchSeq) return;
       if (!results.length) {
         statusEl.textContent = "没有找到相关文章。";
@@ -123,37 +96,10 @@ function initSearchDialog() {
     more.disabled = true;
     statusEl.textContent = "正在加载…";
     try {
-      const batch = results.slice(loaded, loaded + BATCH_SIZE);
-      const items = await Promise.all(batch.map((entry) => entry.data()));
+      const items = await fetchResultBatch(results, loaded, BATCH_SIZE);
       if (seq !== searchSeq) return;
 
-      items.forEach((item, offset) => {
-        const index = loaded + offset;
-        const link = document.createElement("a");
-        link.id = `search-option-${index}`;
-        link.className = "search-result-item";
-        link.setAttribute("role", "option");
-        link.setAttribute("aria-selected", "false");
-        link.href = item.url;
-
-        const head = document.createElement("div");
-        head.className = "search-result-head";
-        const title = document.createElement("span");
-        title.className = "search-result-title";
-        title.textContent = item.meta?.title || item.url;
-        head.append(title);
-
-        link.append(head);
-
-        if (item.excerpt) {
-          const excerpt = document.createElement("p");
-          excerpt.className = "search-result-excerpt";
-          appendSafeExcerpt(excerpt, item.excerpt);
-          link.append(excerpt);
-        }
-
-        resultsEl.append(link);
-      });
+      appendResultItems(resultsEl, items, loaded);
       const count = resultsEl.childElementCount;
       more.textContent = "加载更多";
       more.hidden = count >= results.length;
@@ -192,7 +138,9 @@ function initSearchDialog() {
 
   function openDialog() {
     document.documentElement.classList.add("search-dialog-open");
-    dialog.showModal();
+    if (!dialog.open) {
+      dialog.showModal();
+    }
     input.focus();
     input.select();
     scheduleSearch();
@@ -276,6 +224,8 @@ function initSearchDialog() {
       openDialog();
     }
   });
+
+  document.documentElement.classList.add("search-ready");
 }
 
 initSearchDialog();

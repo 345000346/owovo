@@ -146,9 +146,9 @@
     background-color: var(--color-contrast-lower);
   }
 
-  /* 无 JS 时隐藏依赖 JS 的搜索与主题切换 */
-  :root:not(.js) #theme-switcher,
-  :root:not(.js) .menu-item-search {
+  /* 主题与搜索各自完成绑定后才显示对应控件 */
+  :root:not(.theme-ready) #theme-switcher,
+  :root:not(.search-ready) .menu-item-search {
     display: none;
   }
 
@@ -327,51 +327,51 @@
     }
   }
 
-  /* 移动端切换与无 JS 优雅降级（阈值对齐 47.25rem + 两侧留白 ≈ 53rem） */
+  /* 移动导航完成绑定后切换为抽屉按钮；未绑定或无 JS 时保留普通导航（阈值对齐 47.25rem + 两侧留白 ≈ 53rem） */
   @media (max-width: 53rem) {
-    .js .site-nav {
+    .nav-ready .site-nav {
       display: none;
     }
 
-    .js .nav-toggle {
+    .nav-ready .nav-toggle {
       display: inline-flex;
     }
 
-    .js .header-right {
+    .nav-ready .header-right {
       gap: 0.5rem;
     }
 
-    .js #theme-switcher {
+    .theme-ready #theme-switcher {
       width: 2.5rem;
       height: 2.5rem;
     }
 
-    :root:not(.js) .site-header {
+    :root:not(.nav-ready) .site-header {
       position: static;
     }
 
-    :root:not(.js) .header-inner {
+    :root:not(.nav-ready) .header-inner {
       flex-wrap: wrap;
       gap: 0.75rem 1rem;
     }
 
-    :root:not(.js) .header-right {
+    :root:not(.nav-ready) .header-right {
       width: 100%;
     }
 
-    :root:not(.js) .site-nav {
+    :root:not(.nav-ready) .site-nav {
       width: 100%;
       text-align: left;
       padding-top: 0.65rem;
       border-top: 1px solid var(--color-contrast-low);
     }
 
-    :root:not(.js) .menu {
+    :root:not(.nav-ready) .menu {
       flex-wrap: wrap;
       gap: 0.65rem 1.25rem;
     }
 
-    :root:not(.js) .menu-item.tools-start {
+    :root:not(.nav-ready) .menu-item.tools-start {
       border-left: 0;
       padding-left: 0;
     }

@@ -1,9 +1,12 @@
 /**
  * 文章目录 ScrollSpy：
- * - 使用 IntersectionObserver 监听正文标题，告别每帧 getBoundingClientRect() 轮询。
- * - 使用 decodeURIComponent() 正确匹配中文标题锚点，并同步桌面侧栏与移动折叠目录高亮。
- * - 活跃项自动平滑滚入侧栏可视区域（scrollIntoView block: nearest）。
+ * - 按标题相对阅读线的实际位置计算当前项（rAF 节流同步 scroll/resize），
+ *   快速跳滚、跨节直达或页底短节均不会漏判或卡在旧标题。
+ * - 点击目录链接立即高亮目标，并用 decodeURIComponent() 匹配中文锚点。
+ * - 侧栏活跃项以 instant 方式滚入可视区，避免平滑滚动排队抖动及减少动态效果下的额外位移。
  */
+const ACTIVE_LINE_OFFSET = 120;
+
 function decodeAnchor(href) {
   if (!href || !href.startsWith("#")) {
     return "";
@@ -61,67 +64,66 @@ export function initTocSpy() {
         link.classList.add("active");
         link.setAttribute("aria-current", "location");
         if (link.closest(".toc-sidebar")) {
-          link.scrollIntoView({ block: "nearest" });
+          link.scrollIntoView({ block: "nearest", behavior: "instant" });
         }
       }
     }
   };
 
-  // 点击移动端折叠目录链接后自动收起 details
-  const mobileDetails = document.querySelector(".toc-mobile");
-  if (mobileDetails instanceof HTMLDetailsElement) {
-    mobileDetails.addEventListener("click", (event) => {
+  const computeActiveId = () => {
+    const doc = document.documentElement;
+    if (
+      headings.length > 1 &&
+      doc.scrollHeight > doc.clientHeight && window.scrollY > 0 &&
+      window.innerHeight + window.scrollY >= doc.scrollHeight - 2
+    ) {
+      return headings[headings.length - 1].id;
+    }
+    let current = headings[0];
+    for (const heading of headings) {
+      if (heading.getBoundingClientRect().top <= ACTIVE_LINE_OFFSET) {
+        current = heading;
+      } else {
+        break;
+      }
+    }
+    return current.id;
+  };
+
+  let ticking = false;
+  const syncActive = () => {
+    ticking = false;
+    setActive(computeActiveId());
+  };
+  const scheduleSync = () => {
+    if (!ticking) {
+      ticking = true;
+      window.requestAnimationFrame(syncActive);
+    }
+  };
+
+  for (const nav of tocNavs) {
+    nav.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey ||
+          event.metaKey || event.shiftKey || event.altKey) return;
       const target = event.target;
-      if (target instanceof Element && target.closest('a[href^="#"]')) {
-        mobileDetails.open = false;
+      if (!(target instanceof Element)) {
+        return;
+      }
+      const link = target.closest('a[href^="#"]');
+      if (!link) {
+        return;
+      }
+      const id = decodeAnchor(link.getAttribute("href") || "");
+      if (linkMap.has(id)) {
+        setActive(id);
+        const details = nav.closest("details.toc-mobile");
+        if (details) details.open = false;
       }
     });
   }
 
-  if (typeof IntersectionObserver !== "function") {
-    setActive(headings[0].id);
-    return;
-  }
-
-  const visibleIds = new Set();
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          visibleIds.add(entry.target.id);
-        } else {
-          visibleIds.delete(entry.target.id);
-        }
-      }
-
-      if (visibleIds.size > 0) {
-        const firstVisible = headings.find((h) => visibleIds.has(h.id));
-        if (firstVisible) {
-          setActive(firstVisible.id);
-          return;
-        }
-      }
-
-      // 当两个标题之间都没有标题处于观察带内时，取最后一个位于视口顶线上方的标题
-      const threshold = 120;
-      let passed = headings[0];
-      for (const heading of headings) {
-        if (heading.getBoundingClientRect().top <= threshold) {
-          passed = heading;
-        } else {
-          break;
-        }
-      }
-      setActive(passed.id);
-    },
-    {
-      rootMargin: "-80px 0px -65% 0px",
-      threshold: 0,
-    },
-  );
-
-  for (const heading of headings) {
-    observer.observe(heading);
-  }
-  setActive(headings[0].id);
+  window.addEventListener("scroll", scheduleSync, { passive: true });
+  window.addEventListener("resize", scheduleSync, { passive: true });
+  syncActive();
 }

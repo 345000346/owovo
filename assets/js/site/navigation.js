@@ -7,7 +7,11 @@ const DESKTOP_BREAKPOINT = "(min-width: 53.01rem)";
 export function initNavigation() {
   const toggle = document.querySelector(".nav-toggle");
   const dialog = document.getElementById("mobile-nav-dialog");
-  if (!toggle || !(dialog instanceof HTMLDialogElement)) {
+  if (
+    !toggle ||
+    !(dialog instanceof HTMLDialogElement) ||
+    typeof dialog.showModal !== "function"
+  ) {
     return;
   }
 
@@ -71,10 +75,15 @@ export function initNavigation() {
 
   if (typeof window.matchMedia === "function") {
     const mq = window.matchMedia(DESKTOP_BREAKPOINT);
-    mq.addEventListener("change", (event) => {
-      if (event.matches && dialog.open) {
-        closeDrawer();
-      }
-    });
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", (event) => {
+        if (event.matches && dialog.open) {
+          closeDrawer();
+        }
+      });
+    }
   }
+
+  // 完成全部事件绑定后再切换为抽屉导航，否则保留普通导航。
+  document.documentElement.classList.add("nav-ready");
 }

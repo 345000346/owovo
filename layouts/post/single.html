@@ -1,44 +1,4 @@
 {{ define "main" }}
-    {{- $enableTOC := true -}}
-    {{- if isset .Params "toc" -}}
-        {{- $enableTOC = .Params.toc -}}
-    {{- end -}}
-    {{- $hasTOC := and $enableTOC (gt (len (findRE `<li>` .TableOfContents)) 0) -}}
-    <main class="main single" id="main">
-        <div class="article-shell{{ if $hasTOC }} has-toc{{ end }}">
-            <article class="article-main" data-pagefind-body>
-                <header class="article-head">
-                    <h1 class="post-title" data-pagefind-meta="title">{{ (partial "utils/title.html" (dict "$" $ "title" $.Title)).htmlTitle }}</h1>
-                    {{ partial "components/post-meta.html" . }}
-                </header>
-
-                {{- if $hasTOC -}}
-                    <div data-pagefind-ignore>
-                        {{ partial "components/toc.html" (dict "$" . "variant" "mobile") }}
-                    </div>
-                {{- end -}}
-
-                <div
-                    class="prose"
-                    data-copy-label="复制"
-                    data-copied-label="已复制"
-                    data-copy-failed-label="复制失败"
-                >
-                    {{ .Content }}
-                </div>
-
-                <div class="article-foot" data-pagefind-ignore>
-                    {{- with .Params.author }}<p>原作者 · {{ . }}</p>{{ end }}
-                    {{- with .Params.source }}<p><a href="{{ . }}" target="_blank" rel="external noopener noreferrer">转载来源</a></p>{{ end }}
-                    <a href="/">返回首页</a>
-                </div>
-            </article>
-
-            {{- if $hasTOC -}}
-                <aside class="toc-sidebar" aria-label="文章目录" data-pagefind-ignore>
-                    {{ partial "components/toc.html" (dict "$" . "variant" "desktop") }}
-                </aside>
-            {{- end -}}
-        </div>
-    </main>
+    {{ partial "utils/validate-post.html" . }}
+    {{ partial "page/prose.html" . }}
 {{ end }}

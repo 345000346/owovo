@@ -1,11 +1,3 @@
-{{- if and (not .Draft) (or (not .Title) .Date.IsZero (not .Params.tags)) -}}
-    {{- errorf "%s 缺少标题、日期或标签" .File.Path -}}
-{{- end -}}
-{{- range .Params.tags -}}
-    {{- if not (in $.Site.Params.postTags .) -}}
-        {{- errorf "%s 的标签 %q 未列入 postTags" $.File.Path . -}}
-    {{- end -}}
-{{- end -}}
 <div class="post-meta" data-pagefind-ignore>
     <time class="post-meta-item" datetime="{{ .Date.Format "2006-01-02T15:04:05-07:00" }}">{{ .Date.Format .Site.Params.postMetaDateFormat }}</time>
     <span class="post-meta-item">约 {{ .ReadingTime }} 分钟</span>

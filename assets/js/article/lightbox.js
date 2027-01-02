@@ -1,7 +1,8 @@
 /**
  * 原生 <dialog id="image-lightbox"> 文章图片灯箱：
- * - 由原生 <button class="lightbox-trigger"> 触发，天然支持键盘聚焦与 Enter/Space 激活。
- * - 关闭时清空 src 防止下次打开闪现旧图，并归还焦点至触发按钮。
+ * - 由 <a class="lightbox-trigger"> 真实链接触发，无 JS 或修饰键点击时直接打开原图。
+ * - 灯箱接管普通左键点击（preventDefault），并支持键盘聚焦与 Enter 激活。
+ * - 关闭时清空 src 防止下次打开闪现旧图，并归还焦点至触发链接。
  */
 export function initLightbox() {
   const dialog = document.getElementById("image-lightbox");
@@ -36,13 +37,28 @@ export function initLightbox() {
     if (!src) {
       return;
     }
+    if (trigger instanceof HTMLAnchorElement) {
+      // 仅接管普通左键点击；Ctrl/Cmd/Shift/Alt 与中键点击保留链接原生行为。
+      if (
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      event.preventDefault();
+    }
     lastTrigger = trigger instanceof HTMLElement ? trigger : img;
     imgEl.src = src;
     imgEl.alt = img.alt || "";
     if (captionEl) {
       captionEl.textContent = img.title || img.alt || "查看大图";
     }
-    dialog.showModal();
+    if (!dialog.open) {
+      dialog.showModal();
+    }
   });
 
   const close = () => {

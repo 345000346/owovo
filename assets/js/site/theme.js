@@ -82,7 +82,7 @@ export function initTheme() {
   const button = document.querySelector("[data-theme-switcher]");
   if (!button) return;
 
-  let theme = document.documentElement.dataset.theme;
+  let theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   function applyTheme() {
     document.documentElement.dataset.theme = theme;
     syncThemeMeta(theme);
@@ -111,4 +111,6 @@ export function initTheme() {
       applyTheme();
     }
   });
+
+  document.documentElement.classList.add("theme-ready");
 }

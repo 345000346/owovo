@@ -1,0 +1,15 @@
+{{- if not .Draft -}}
+    {{- if or (not .Title) .Date.IsZero (not .Params.tags) -}}
+        {{- errorf "%s 缺少标题、日期或标签" .File.Path -}}
+    {{- end -}}
+    {{- $author := strings.TrimSpace (.Params.author | default "") -}}
+    {{- $source := strings.TrimSpace (.Params.source | default "") -}}
+    {{- if and (or (isset .Params "source") (isset .Params "author")) (not (and $author $source)) -}}
+        {{- errorf "%s 转载必须同时填写 author 和 source，原创请移除这两个字段" .File.Path -}}
+    {{- end -}}
+{{- end -}}
+{{- range .Params.tags -}}
+    {{- if not (in $.Site.Params.postTags .) -}}
+        {{- errorf "%s 的标签 %q 未列入 postTags" $.File.Path . -}}
+    {{- end -}}
+{{- end -}}

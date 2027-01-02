@@ -9,7 +9,7 @@
 <script type="module" src="{{ $site.RelPermalink }}" integrity="{{ $site.Data.Integrity }}" crossorigin="anonymous"></script>
 {{- $searchDialog := resources.Get "js/search-dialog.js" | js.Build (merge $buildOpts (dict "targetPath" "js/search-dialog.js")) | resources.Fingerprint -}}
 <script type="module" src="{{ $searchDialog.RelPermalink }}" integrity="{{ $searchDialog.Data.Integrity }}" crossorigin="anonymous"></script>
-{{- if or (partial "utils/is-post.html" .) .Params.toc -}}
+{{- if .IsPage -}}
     {{- $article := resources.Get "js/article.js" | js.Build (merge $buildOpts (dict "targetPath" "js/article.js")) | resources.Fingerprint -}}
     <script type="module" src="{{ $article.RelPermalink }}" integrity="{{ $article.Data.Integrity }}" crossorigin="anonymous"></script>
 {{- end -}}

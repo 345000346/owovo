@@ -212,9 +212,11 @@
 
   .lightbox-trigger {
     display: block;
+    max-width: 100%;
     padding: 0;
     border: 0;
     background: transparent;
+    text-decoration: none;
     cursor: zoom-in;
   }
 
@@ -307,6 +309,10 @@
     font-size: 0.78rem;
     cursor: pointer;
     transition: color var(--dur-fast) var(--ease-out);
+  }
+
+  .copy-button[hidden] {
+    display: none;
   }
 
   .copy-button:hover,
