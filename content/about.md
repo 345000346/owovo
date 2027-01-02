@@ -55,12 +55,13 @@ toc: true
 |          ~~Xiaomi 6~~          | 2017 - 2018 | 已退役 |
 |       HUAWEI Mate 20 Pro       | 2018 - 2020 | 已收藏 |
 | ~~Oneplus Bullets Wireless 2~~ | 2019 - 2020 | 已退役 |
-|         Xiaomi 10 Pro          | 2020 - 2023 | 已退役 |
+|       ~~Xiaomi 10 Pro~~        | 2020 - 2023 | 已退役 |
 |        Xiaomi Pad 5 Pro        |  2022 至今  | 使用中 |
 |           Xiaomi 13            | 2023 - 2026 | 已收藏 |
-|        PC(i7-14700KF)          |  2023 至今  | 使用中 |
+|       ~~PC(i7-14700KF)~~       | 2023 - 2026 | 已退役 |
 |          比亚迪 汉              |  2024 至今  | 使用中 |
 |       OPPO Find X9 Pro         |  2026 至今  | 使用中 |
+|     PC(Ultra 7 270K Plus)      |  2027 至今  | 使用中 |
 
 ---
 
