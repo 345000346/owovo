@@ -4,7 +4,8 @@
  *
  * 用法：npm run test:e2e
  *   E2E_PUBLIC_DIR=dist 可指定其它构建目录；E2E_BASE_URL 可复用已运行的站点。
- *   E2E_BROWSER=msedge|chromium|firefox|webkit 可切换浏览器（默认 msedge）。
+ *   E2E_BROWSER=msedge|chromium|firefox|webkit 可切换浏览器（默认本地 Edge，
+ *   Linux 或 Edge 不可用时回退 Playwright Chromium；CI 使用 E2E_BROWSER=chromium）。
  *   HEADED=1 可显示浏览器窗口。
  */
 import assert from "node:assert/strict";
@@ -72,7 +73,10 @@ function startServer() {
   });
 }
 
-/** 扫描样本文章：带 TOC 的文章 + 带图片灯箱的文章 + 带代码块的文章。 */
+/**
+ * 扫描样本文章：带 TOC 的文章、带块图灯箱的文章、带行号代码块的文章。
+ * 三类样本都是必需夹具，缺失时直接失败，避免相关断言被静默跳过。
+ */
 async function discoverSamples() {
   const dir = join(publicDir, "posts");
   const slugs = (await readdir(dir, { withFileTypes: true }))
@@ -90,36 +94,134 @@ async function discoverSamples() {
     if (!title || title.length < 2) {
       continue;
     }
-    const info = { slug, title, url: `/posts/${slug}/` };
-    if (!tocPost && /class="?toc"?/.test(html)) {
+    const info = { title, url: `/posts/${encodeURIComponent(slug)}/` };
+    if (!tocPost && /class=["']?toc["'\s>]/.test(html)) {
       tocPost = info;
     }
-    if (!imagePost && html.includes("data-lightbox-src")) {
+    if (
+      !imagePost &&
+      html.includes("data-lightbox-src") &&
+      html.includes("lightbox-trigger")
+    ) {
       imagePost = info;
     }
-    if (!codePost && html.includes("copy-button")) {
+    if (
+      !codePost &&
+      html.includes("copy-button") &&
+      /class=["']?ln["'\s>]/.test(html)
+    ) {
       codePost = info;
     }
     if (tocPost && imagePost && codePost) {
       break;
     }
   }
+
+  const missing = [];
   if (!tocPost) {
-    throw new Error("public/posts 下没有带 TOC 且可用于搜索测试的文章");
+    missing.push("含目录 (.toc) 的文章");
+  }
+  if (!imagePost) {
+    missing.push("含 img[data-lightbox-src] 与 .lightbox-trigger 的图片文章");
+  }
+  if (!codePost) {
+    missing.push("含 .copy-button 与行号 (.ln) 的代码文章");
+  }
+  if (missing.length > 0) {
+    throw new Error(`public/posts 下缺少 E2E 必需样本: ${missing.join("、")}`);
   }
   return { tocPost, imagePost, codePost };
 }
 
 async function launchBrowser() {
-  const name = (process.env.E2E_BROWSER || "msedge").toLowerCase();
+  const requested = (process.env.E2E_BROWSER || "").trim().toLowerCase();
   const options = { headless: !process.env.HEADED };
-  if (name === "msedge") {
-    options.channel = "msedge";
-    return chromium.launch(options);
+  const launch = (name) => {
+    if (name === "msedge") {
+      return chromium.launch({ ...options, channel: "msedge" });
+    }
+    if (name === "chromium") {
+      return chromium.launch(options);
+    }
+    if (name === "firefox") {
+      return firefox.launch(options);
+    }
+    if (name === "webkit") {
+      return webkit.launch(options);
+    }
+    throw new Error(`不支持的 E2E_BROWSER: ${name}`);
+  };
+
+  if (requested) {
+    return launch(requested);
   }
-  const type =
-    name === "firefox" ? firefox : name === "webkit" ? webkit : chromium;
-  return type.launch(options);
+  if (process.platform === "linux") {
+    return launch("chromium");
+  }
+  try {
+    return await launch("msedge");
+  } catch (error) {
+    console.warn(
+      `E2E: 本地 Edge 启动失败，回退 Playwright Chromium：${error.message.split("\n")[0]}`,
+    );
+    return launch("chromium");
+  }
+}
+
+/** 统一站点内路径比较（忽略末尾斜杠）。 */
+function normalizePath(pathname) {
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
+/** 从文章标题生成搜索候选词：先整标题，再逐步回退到更短片段。 */
+function searchCandidates(title) {
+  const cleaned = title
+    .replace(/^[（(][^）)]*[）)]\s*/u, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const compact = cleaned.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const candidates = [cleaned];
+  for (const value of [compact, cleaned.slice(0, 6), cleaned.slice(0, 4)]) {
+    if (value && !candidates.includes(value)) {
+      candidates.push(value);
+    }
+  }
+  return candidates.filter(Boolean);
+}
+
+/** 等待搜索结束或达到最少结果数，返回当前结果条数。 */
+async function waitForSearchResults(page, minCount = 1) {
+  await page.waitForFunction(
+    (min) => {
+      const dialog = document.getElementById("search-dialog");
+      if (!dialog?.open) {
+        return false;
+      }
+      const status = document.getElementById("search-status")?.textContent || "";
+      if (/暂时无法搜索|加载失败/.test(status)) {
+        throw new Error(`搜索「${document.getElementById("search-input").value}」失败 ${status}`);
+      }
+      return /没有找到|找到 \d+ 篇|共 \d+ 篇/.test(status) ||
+        document.querySelectorAll("#search-results a.search-result-item").length >= min;
+    },
+    minCount,
+    { timeout: 10000 },
+  );
+  return page.locator("#search-results a.search-result-item").count();
+}
+
+/** 依次尝试标题候选词，直到命中目标文章。 */
+async function findTargetQuery(page, post) {
+  for (const query of searchCandidates(post.title)) {
+    await page.locator("#search-input").fill(query);
+    await waitForSearchResults(page, 1);
+    const paths = await page.locator("#search-results a.search-result-item")
+      .evaluateAll((items) => items.map((item) => item.pathname));
+    if (paths.map(normalizePath).includes(normalizePath(new URL(post.url, page.url()).pathname))) {
+      return query;
+    }
+  }
+  throw new Error(`搜索未命中目标文章: ${post.url}`);
 }
 
 const results = [];
@@ -177,10 +279,14 @@ async function main() {
       assert.equal(await page.locator(".home-lead").count(), 1);
       assert.equal(await page.locator(".home-row").count(), 6);
       assert.equal(await page.locator(".all-posts").getAttribute("href"), "/archives/");
-      assert.equal(await page.locator("html.js").count(), 1);
+      assert.equal(await page.locator("html.nav-ready").count(), 1);
+      assert.equal(await page.locator("html.theme-ready").count(), 1);
+      assert.equal(await page.locator("html.search-ready").count(), 1);
       assert.equal(await page.locator("#search-dialog").count(), 1);
       assert.equal(await page.locator("[data-search-trigger]").count() > 0, true);
+      await page.locator("[data-search-trigger]").first().waitFor({ state: "visible" });
       assert.equal(await page.locator("#theme-switcher").count(), 1);
+      await page.locator("#theme-switcher").waitFor({ state: "visible" });
       assert.deepEqual(fontRequests, [], `检测到意外字体请求: ${fontRequests.join(", ")}`);
       assert.deepEqual(errors, []);
 
@@ -223,10 +329,11 @@ async function main() {
       await page.goto(url("/"), { waitUntil: "networkidle" });
       await page.locator("[data-search-trigger]").first().click();
       await page.locator("#search-input").waitFor({ state: "visible" });
-      // 输入标题关键词
-      await page.locator("#search-input").fill(sample.title.slice(0, 4));
+
+      // 输入标题关键词，确认结果命中目标文章
+      await findTargetQuery(page, sample);
       const firstResult = page
-        .locator('#search-results a.search-result-item')
+        .locator("#search-results a.search-result-item")
         .first();
       await firstResult.waitFor({ state: "visible", timeout: 10000 });
       const href = await firstResult.getAttribute("href");
@@ -235,12 +342,93 @@ async function main() {
       // 键盘向下切换选中项
       const firstId = await page.locator("#search-input").getAttribute("aria-activedescendant");
       assert.ok(firstId, "缺少 aria-activedescendant");
+      assert.equal(
+        await page.locator(`#${firstId}`).getAttribute("aria-selected"),
+        "true",
+      );
       await page.keyboard.press("ArrowDown");
+      const nextId = await page.locator("#search-input").getAttribute("aria-activedescendant");
+      assert.ok(nextId, "方向键切换后缺少 aria-activedescendant");
 
       await page.locator("#search-clear").click();
       assert.equal(await page.locator(".search-result-item").count(), 0);
       await page.locator(".search-dialog-close").click();
       await page.waitForFunction(() => !document.getElementById("search-dialog").open);
+      await page.close();
+    });
+
+    await test("搜索多结果键盘选择与回车跳转", async () => {
+      const page = await browser.newPage();
+      await page.goto(url("/"), { waitUntil: "networkidle" });
+      await page.locator("[data-search-trigger]").first().click();
+      await page.locator("#search-input").waitFor({ state: "visible" });
+
+      let query = "";
+      let count = 0;
+      for (const candidate of ["文章", "博客", "如何", "使用", "为什么", "可以"]) {
+        await page.locator("#search-input").fill(candidate);
+        count = await waitForSearchResults(page, 2);
+        query = candidate;
+        if (count >= 2) {
+          break;
+        }
+      }
+      assert.ok(
+        count >= 2,
+        `搜索词未能返回多条结果（最后尝试: ${query}，结果数: ${count}）`,
+      );
+
+      const items = page.locator("#search-results a.search-result-item");
+      const first = items.nth(0);
+      const second = items.nth(1);
+      const input = page.locator("#search-input");
+
+      await page.waitForFunction(() => {
+        const el = document.getElementById("search-input");
+        const id = el?.getAttribute("aria-activedescendant");
+        if (!id) {
+          return false;
+        }
+        const active = document.getElementById(id);
+        return active?.getAttribute("aria-selected") === "true";
+      });
+
+      const firstId = await first.getAttribute("id");
+      const secondId = await second.getAttribute("id");
+      assert.ok(firstId && secondId, "搜索结果缺少可访问 id");
+      assert.equal(await input.getAttribute("aria-activedescendant"), firstId);
+      assert.equal(await first.getAttribute("aria-selected"), "true");
+      assert.equal(await second.getAttribute("aria-selected"), "false");
+
+      await page.keyboard.press("ArrowDown");
+      assert.equal(await input.getAttribute("aria-activedescendant"), secondId);
+      assert.equal(await second.getAttribute("aria-selected"), "true");
+      assert.equal(await first.getAttribute("aria-selected"), "false");
+
+      await page.keyboard.press("ArrowUp");
+      assert.equal(await input.getAttribute("aria-activedescendant"), firstId);
+      assert.equal(await first.getAttribute("aria-selected"), "true");
+
+      await page.keyboard.press("ArrowDown");
+      assert.equal(await input.getAttribute("aria-activedescendant"), secondId);
+
+      const targetHref = await second.getAttribute("href");
+      assert.ok(targetHref, "第二条搜索结果缺少 href");
+      const targetPath = new URL(targetHref, page.url()).pathname;
+      assert.match(targetPath, /\/posts\//);
+
+      await Promise.all([
+        page.waitForURL(
+          (current) => normalizePath(current.pathname) === normalizePath(targetPath),
+          { timeout: 10000 },
+        ),
+        page.keyboard.press("Enter"),
+      ]);
+      assert.equal(
+        normalizePath(new URL(page.url()).pathname),
+        normalizePath(targetPath),
+      );
+      await page.locator("main h1").first().waitFor({ state: "visible" });
       await page.close();
     });
 
@@ -289,7 +477,7 @@ async function main() {
       await page.close();
     });
 
-    await test("文章页宽屏 TOC、代码复制、图片灯箱与页面导航", async () => {
+    await test("文章页宽屏 TOC 与页面导航", async () => {
       const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
       await page.goto(url(sample.url), { waitUntil: "networkidle" });
       assert.equal(await page.locator("main h1").count(), 1);
@@ -297,27 +485,97 @@ async function main() {
       await desktopTocLink.waitFor({ state: "visible" });
       assert.match((await desktopTocLink.getAttribute("href")) || "", /^#/);
 
-      if (samples.codePost) {
-        await page.goto(url(samples.codePost.url), { waitUntil: "networkidle" });
-        assert.equal(await page.locator(".code-block .copy-button").count() > 0, true);
-        assert.equal(await page.locator("table.lntable").count(), 0);
-      }
-
-      if (samples.imagePost) {
-        await page.goto(url(samples.imagePost.url), { waitUntil: "networkidle" });
-        const img = page.locator(".prose img[data-lightbox-src]").first();
-        await img.scrollIntoViewIfNeeded();
-        await img.click();
-        await page.waitForFunction(() => document.getElementById("image-lightbox").open);
-        await page.keyboard.press("Escape");
-        await page.waitForFunction(() => !document.getElementById("image-lightbox").open);
-      }
-
       for (const path of ["/archives/", "/tags/", "/about/", "/thoughts/"]) {
         const res = await page.goto(url(path), { waitUntil: "networkidle" });
         assert.equal(res.status(), 200);
         assert.match(await page.locator("h1").first().innerText(), /.+/);
       }
+      await page.close();
+    });
+
+    await test("文章代码复制内容不含行号", async () => {
+      const context = await browser.newContext({
+        viewport: { width: 1360, height: 860 },
+        ...(browser.browserType().name() === "chromium"
+          ? { permissions: ["clipboard-read", "clipboard-write"] }
+          : {}),
+      });
+      const page = await context.newPage();
+      await page.goto(url(samples.codePost.url), { waitUntil: "networkidle" });
+      assert.equal(await page.locator("table.lntable").count(), 0);
+
+      const block = page
+        .locator(".code-block")
+        .filter({ has: page.locator(".copy-button") })
+        .filter({ has: page.locator(".ln") })
+        .first();
+      await block.waitFor({ state: "attached", timeout: 10000 });
+      const copyButton = block.locator(".copy-button").first();
+      await copyButton.waitFor({ state: "visible", timeout: 10000 });
+      assert.ok((await block.locator(".ln").count()) > 0, "代码样本应包含行号");
+
+      const expected = await block.evaluate((el) => {
+        const code = el.querySelector("pre code");
+        if (!code) {
+          return "";
+        }
+        const clone = code.cloneNode(true);
+        clone.querySelectorAll(".ln, .lnt").forEach((node) => node.remove());
+        return (clone.textContent || "").replace(/\n$/, "");
+      });
+      assert.ok(expected.trim().length > 0, "代码块正文为空");
+      const native = browser.browserType().name() === "chromium";
+      if (!native) {
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, "clipboard", {
+            value: { async writeText(text) { window.copiedText = text; } },
+          });
+        });
+      }
+      await copyButton.click();
+      await block.locator(".copy-button", { hasText: "已复制" }).waitFor({ timeout: 5000 });
+      const copied = await page.evaluate((real) => real ? navigator.clipboard.readText() : window.copiedText, native);
+      assert.equal(copied.replace(/\r\n/g, "\n"), expected.replace(/\r\n/g, "\n"), "复制内容应与去除行号后的代码一致");
+      await context.close();
+    });
+
+    await test("文章图片灯箱使用链接触发并保留 data-lightbox-src", async () => {
+      const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
+      await page.goto(url(samples.imagePost.url), { waitUntil: "networkidle" });
+
+      const triggers = page.locator(".prose .lightbox-trigger");
+      assert.ok((await triggers.count()) > 0, "图片文章缺少 .lightbox-trigger");
+      const allLinks = await triggers.evaluateAll((els) =>
+        els.every((el) => el.tagName === "A" && Boolean(el.getAttribute("href"))),
+      );
+      assert.equal(allLinks, true, ".lightbox-trigger 应全部为带 href 的链接");
+
+      const trigger = triggers.first();
+      const img = trigger.locator("img[data-lightbox-src]").first();
+      await img.waitFor({ state: "attached", timeout: 10000 });
+      const lightboxSrc = await img.getAttribute("data-lightbox-src");
+      const triggerHref = await trigger.getAttribute("href");
+      assert.ok(lightboxSrc && triggerHref, "灯箱链接缺少 href 或图片缺少 data-lightbox-src");
+      assert.equal(triggerHref, lightboxSrc, "灯箱链接 href 应与 data-lightbox-src 一致");
+
+      await img.scrollIntoViewIfNeeded();
+      await img.waitFor({ state: "visible" });
+      const beforePath = normalizePath(new URL(page.url()).pathname);
+      await trigger.click();
+      await page.waitForFunction(() => document.getElementById("image-lightbox")?.open === true);
+      assert.equal(
+        normalizePath(new URL(page.url()).pathname),
+        beforePath,
+        "灯箱点击不应跳转到图片地址",
+      );
+      const shownSrc = await page.locator("#lightbox-img").getAttribute("src");
+      assert.equal(
+        new URL(shownSrc, page.url()).pathname,
+        new URL(lightboxSrc, page.url()).pathname,
+        "灯箱展示的图片应与 data-lightbox-src 一致",
+      );
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.getElementById("image-lightbox").open);
       await page.close();
     });
 
@@ -340,7 +598,6 @@ async function main() {
     await test("移动端原生 Dialog 抽屉导航开合与长菜单滚动", async () => {
       const page = await browser.newPage({
         viewport: { width: 390, height: 600 },
-        isMobile: true,
       });
       await page.goto(url("/"), { waitUntil: "networkidle" });
       const hasMobileOverflow = await page.evaluate(
@@ -380,7 +637,50 @@ async function main() {
       await page.close();
     });
 
-    await test("无 JS 优雅降级：导航与文章正文完整可读", async () => {
+    await test("窄屏阻止 site.*.js 时保留普通导航并可进入归档", async () => {
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 600 },
+      });
+      const blocked = [];
+      await page.route(/\/js\/site(?:\.[^/]+)?\.js(?:\?|$)/, (route) => {
+        if (route.request().resourceType() === "script") {
+          blocked.push(route.request().url());
+          return route.abort();
+        }
+        return route.continue();
+      });
+
+      const response = await page.goto(url("/"), { waitUntil: "networkidle" });
+      assert.equal(response.status(), 200);
+      assert.ok(blocked.length > 0, "未拦截到 site.*.js 请求");
+      assert.equal(
+        await page.locator("html.nav-ready").count(),
+        0,
+        "site 模块未加载时不应标记 nav-ready",
+      );
+      assert.equal(
+        await page.locator(".nav-toggle").isVisible(),
+        false,
+        "导航未就绪时不应显示抽屉按钮",
+      );
+
+      const archivesLink = page.locator(".site-nav a.menu-link[href='/archives/']").first();
+      await archivesLink.waitFor({ state: "visible" });
+      await Promise.all([
+        page.waitForURL((current) => normalizePath(current.pathname) === "/archives"),
+        archivesLink.click(),
+      ]);
+      assert.equal(await page.locator("main h1").first().isVisible(), true);
+      assert.ok((await page.locator(".list-item").count()) > 0, "归档页缺少文章条目");
+      assert.equal(
+        await page.locator(".site-nav .menu-link").first().isVisible(),
+        true,
+        "无 site 模块时归档页仍应保留普通导航",
+      );
+      await page.close();
+    });
+
+    await test("无 JS 优雅降级：窄屏导航进入归档与正文、图、代码可读", async () => {
       const context = await browser.newContext({
         javaScriptEnabled: false,
         viewport: { width: 390, height: 844 },
@@ -388,8 +688,35 @@ async function main() {
       const page = await context.newPage();
       await page.goto(url("/"), { waitUntil: "domcontentloaded" });
       assert.equal(await page.locator(".site-nav .menu-link").first().isVisible(), true);
+      assert.equal(await page.locator(".nav-toggle").isVisible(), false, "无 JS 时不应显示抽屉按钮");
+      const archivesLink = page.locator(".site-nav a.menu-link[href='/archives/']").first();
+      await Promise.all([
+        page.waitForURL((current) => normalizePath(current.pathname) === "/archives"),
+        archivesLink.click(),
+      ]);
+      assert.equal(await page.locator("main h1").first().isVisible(), true);
+      assert.ok((await page.locator(".list-item").count()) > 0, "无 JS 归档页缺少文章条目");
+
       await page.goto(url(sample.url), { waitUntil: "domcontentloaded" });
       assert.equal(await page.locator(".prose").isVisible(), true);
+
+      await page.goto(url(samples.codePost.url), { waitUntil: "domcontentloaded" });
+      const codeText = await page.locator(".code-block pre code").first().innerText();
+      assert.ok(codeText.trim().length > 0, "无 JS 代码正文不可读");
+      assert.equal(
+        await page.locator(".copy-button").first().isVisible(),
+        false,
+        "无 JS 时复制按钮不应显示",
+      );
+
+      await page.goto(url(samples.imagePost.url), { waitUntil: "domcontentloaded" });
+      const imageLink = page.locator(".prose .lightbox-trigger").first();
+      const image = page.locator(".prose img[data-lightbox-src]").first();
+      assert.equal(await image.isVisible(), true, "无 JS 时文章图片不可见");
+      assert.equal(await imageLink.evaluate((el) => el.tagName), "A");
+      const imageHref = await imageLink.getAttribute("href");
+      assert.ok(imageHref && imageHref.trim(), "无 JS 时图片链接缺少大图地址");
+      assert.equal(await page.locator("#image-lightbox").isVisible(), false, "无 JS 时不应显示灯箱");
       await context.close();
     });
 
