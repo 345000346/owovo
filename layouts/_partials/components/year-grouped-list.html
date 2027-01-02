@@ -3,7 +3,8 @@
     {{- range .GroupByDate "2006" }}
         <section class="year-group" aria-labelledby="year-{{ .Key }}">
             <h2 id="year-{{ .Key }}" class="list-year">{{ .Key }}</h2>
-            {{ partial "components/post-list.html" (dict "pages" .Pages) }}
+            {{- /* 按年分组会重新排序，同日条目沿用传入集合的顺序。 */ -}}
+            {{ partial "components/post-list.html" (dict "pages" (intersect $.pages .Pages)) }}
         </section>
     {{ end -}}
 {{- end -}}

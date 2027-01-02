@@ -23,13 +23,23 @@
         {{ end }}
         {{ range $pages }}
             {{- $page := . -}}
+            {{- $author := partial "utils/author.html" . -}}
+            {{- $attribution := "" -}}
+            {{- with $author.source -}}
+                {{- $sourceURL := . -}}
+                {{- $authorLine := "" -}}
+                {{- with $author.name -}}
+                    {{- $authorLine = printf "（原作者：%s）" (. | html) -}}
+                {{- end -}}
+                {{- $attribution = printf `<p class="rss-source">转载来源：<a href="%s">%s</a>%s</p>` ($sourceURL | html) ($sourceURL | html) $authorLine -}}
+            {{- end -}}
             <item>
                 <title>{{ (partial "utils/title.html" (dict "$" . "title" .Title)).rawTitle | html }}</title>
                 <link>{{ .Permalink }}</link>
                 <guid isPermaLink="true">{{ .Permalink }}</guid>
                 <pubDate>{{ .Date.Format "Mon, 02 Jan 2006 15:04:05 -0700" }}</pubDate>
-                <description>{{ partial "utils/make-links-absolute.html" (dict "$" . "content" $page.Summary) | html }}</description>
-                <content:encoded>{{ partial "utils/make-links-absolute.html" (dict "$" . "content" $page.Content) | html }}</content:encoded>
+                <description>{{ printf "%s%s" $attribution $page.Summary | html }}</description>
+                <content:encoded>{{ printf "%s%s" $attribution $page.Content | html }}</content:encoded>
                 {{ range $page.GetTerms "tags" }}
                     <category domain="{{ .Permalink | html }}">{{ .LinkTitle | default .Data.Term | html }}</category>
                 {{ end }}

@@ -6,6 +6,8 @@
  */
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
+import { load } from "cheerio";
+import parseSrcset from "parse-srcset";
 
 const root = resolve(import.meta.dirname, "..");
 const publicDir = resolve(
@@ -52,6 +54,34 @@ function getAttribute(tag, name) {
 function getTagAttribute(html, pattern, name) {
   const tag = html.match(pattern)?.[0];
   return tag ? getAttribute(tag, name) : null;
+}
+
+/** @param {string} tag @param {string} name */
+function getExactAttribute(tag, name) {
+  const match = tag.match(
+    new RegExp(`(?:^|\\s)${name}=(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"),
+  );
+  return match ? match[1] ?? match[2] ?? match[3] : null;
+}
+
+/** @param {string} text */
+function compact(text) {
+  return text.replace(/\s+/gu, "");
+}
+
+function references(root, base) {
+  const urls = [];
+  for (const el of root.find("[href],[src],[poster],[srcset]")) {
+    const { href, src, poster, srcset } = el.attribs;
+    const values = [href, src, poster];
+    if (srcset) values.push(...parseSrcset(srcset).map((entry) => entry.url));
+    for (const value of values) {
+      if (value === undefined) continue;
+      if (!base) assert(/^(https?:\/\/|mailto:|tel:)/i.test(value), `RSS relative URL: ${value}`);
+      urls.push(new URL(value, base).href);
+    }
+  }
+  return urls;
 }
 
 /** @param {string} rel */
@@ -340,7 +370,7 @@ async function main() {
     );
   }
 
-  // RSS 断言（全文 content:encoded + XSL 美化 + 仅文章）
+  // RSS 断言（全文 content:encoded + XSL 美化 + 仅文章 + 清理后内容）
   const rss = await readPublic("rss.xml");
   assert(
     rss.includes('xml-stylesheet type="text/xsl" href="/rss.xsl"'),
@@ -354,19 +384,74 @@ async function main() {
     !/<copyright>\[[^\]]+\]\([^)]+\)<\/copyright>/.test(rss),
     "rss.xml copyright must not contain raw Markdown link syntax",
   );
-  const rssLinks = [...rss.matchAll(/<item>[\s\S]*?<link>([^<]+)<\/link>/g)].map(
+  const rssItems = [...rss.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(
     (match) => match[1],
   );
+  const rssLinks = rssItems.map((item) => {
+    const match = item.match(/<link>([\s\S]*?)<\/link>/);
+    return match ? match[1].trim() : "";
+  });
   const postRels = await listPostHtml();
-  const expectedRssCount = Math.min(20, postRels.length);
+
+  // 归档是文章顺序的权威列表；RSS 必须与最近 20 条顺序一致且唯一
+  const archiveHtml = await readPublic("archives/index.html");
+  const archiveLinks = [];
+  for (const match of archiveHtml.matchAll(/<a\b[^>]*>/gi)) {
+    const href = getExactAttribute(match[0], "href") || "";
+    if (/^\/posts\/[^/]+\/$/.test(href)) {
+      archiveLinks.push(`${siteHost}${href}`);
+    } else if (
+      href.startsWith(`${siteHost}/posts/`) &&
+      /\/posts\/[^/]+\/$/.test(href)
+    ) {
+      archiveLinks.push(href);
+    }
+  }
+  assert(archiveLinks.length > 0, "archives/index.html must list posts");
+  const expectedRssCount = Math.min(20, archiveLinks.length);
   assert(
     rssLinks.length === expectedRssCount,
     `rss.xml must list ${expectedRssCount} posts, got ${rssLinks.length}`,
   );
   assert(
+    new Set(rssLinks).size === rssLinks.length,
+    "rss.xml item links must be unique",
+  );
+  assert(
+    rssLinks.every((link, index) => link === archiveLinks[index]),
+    "rss.xml item URLs must match the latest 20 archive URLs in order",
+  );
+  assert(
     rssLinks.every((link) => /\/posts\/[^/]+\/$/.test(link)),
     "rss.xml items must point at post pages only",
   );
+
+  for (const [index, item] of rssItems.entries()) {
+    const link = rssLinks[index];
+    const rel = postRels.find((path) => new URL(path.replaceAll("\\", "/").replace(/index\.html$/, ""), `${siteHost}/`).href === link);
+    assert(rel, `RSS missing post: ${link}`);
+    if (!rel) continue;
+    const page = load(await readPublic(rel));
+    const prose = page(".article-main > .prose");
+    assert(prose.length === 1, `${rel} missing prose`);
+    prose.find("a.heading-anchor,.code-block-header,pre .ln,pre .lnt").remove();
+    const foot = page(".article-main > .article-foot");
+    const source = foot.find("p a").attr("href");
+    const xml = load(item, { xml: true });
+    const body = load(xml("content\\:encoded").text(), {}, false);
+    assert(!body("button,.heading-anchor,.code-block-header,.copy-button,[data-pagefind-ignore],[data-lightbox-src],pre .ln,pre .lnt").length, `${link} RSS contains controls`);
+    const attribution = body(".rss-source");
+    if (source) {
+      const author = foot.find("p").first().text().replace(/^原作者\s*·\s*/, "");
+      assert(attribution.find("a").attr("href") === new URL(source, link).href && attribution.text().includes(author), `${link} RSS attribution mismatch`);
+    }
+    attribution.remove();
+    const text = compact(prose.text());
+    assert(text || prose.find("img[src],video[src],audio[src]").length, `${rel} empty article`);
+    assert(compact(body.root().text()) === text, `${link} RSS full text mismatch`);
+    assert(body("figure.prose-figure img").length === prose.find("figure.prose-figure img").length, `${link} RSS figures mismatch`);
+    assert(JSON.stringify(references(body.root())) === JSON.stringify(references(prose, link)), `${link} RSS links or media mismatch`);
+  }
 
   // Pagefind Core API
   assert(
@@ -385,6 +470,8 @@ async function main() {
   let articleHtmlCount = 0;
   let bundleOgImageCount = 0;
   let avifPostCount = 0;
+  let lightboxTriggerCount = 0;
+  let codeBlockHeaderCount = 0;
 
   for (const file of htmlFiles) {
     const rel = relative(publicDir, file).replaceAll("\\", "/");
@@ -426,7 +513,7 @@ async function main() {
         "href",
       );
       assert(
-        canonical === `${siteHost}/${rel.replace(/index\.html$/, "")}`,
+        canonical === new URL(rel.replace(/index\.html$/, ""), `${siteHost}/`).href,
         `${rel} canonical must match its bundle directory`,
       );
       assertJsonLdSafe(html, rel);
@@ -472,6 +559,34 @@ async function main() {
         avifPostCount += 1;
       }
 
+      // 灯箱触发器：块图使用 a.lightbox-trigger 包 picture 或 img，不再使用 button
+      assert(
+        !/<button\b[^>]*\blightbox-trigger\b/i.test(html),
+        `${rel} must use a.lightbox-trigger anchor instead of a button`,
+      );
+      const lightboxTriggers = [
+        ...html.matchAll(
+          /<a\b[^>]*\bclass=(?:"[^"]*\blightbox-trigger\b[^"]*"|'[^']*\blightbox-trigger\b[^']*'|lightbox-trigger(?=[\s>]))[^>]*>\s*(?:<picture\b[\s\S]*?<\/picture>|<img\b[^>]*>)/gi,
+        ),
+      ];
+      lightboxTriggerCount += lightboxTriggers.length;
+
+      // 代码块复制按钮仍位于 .code-block-header 内
+      const codeHeaders = [
+        ...html.matchAll(
+          /<div\b[^>]*\bclass=(?:"[^"]*\bcode-block-header\b[^"]*"|'[^']*\bcode-block-header\b[^']*'|code-block-header(?=[\s>]))[^>]*>([\s\S]*?)<\/div>/gi,
+        ),
+      ];
+      for (const headerMatch of codeHeaders) {
+        assert(
+          /copy-button/.test(headerMatch[1]),
+          `${rel} code-block-header must keep the copy button`,
+        );
+        if (/copy-button/.test(headerMatch[1])) {
+          codeBlockHeaderCount += 1;
+        }
+      }
+
       // 外链 render hook：target=_blank 必带 rel=noopener 且不得指向本站域名
       const blankLinks = html.match(/<a\b[^>]*target="?_blank"?[^>]*>/gi) || [];
       for (const tag of blankLinks) {
@@ -508,6 +623,14 @@ async function main() {
   assert(
     avifPostCount > 0,
     "at least one post with bundle images must output both AVIF and WebP sources",
+  );
+  assert(
+    lightboxTriggerCount > 0,
+    "at least one article block image must be wrapped by a.lightbox-trigger anchor",
+  );
+  assert(
+    codeBlockHeaderCount > 0,
+    "at least one article code block must keep copy button inside .code-block-header",
   );
 
   // 文章抽样检查

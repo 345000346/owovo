@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "hugo server -D",
     "build:site": "hugo --environment production --gc --minify --cleanDestinationDir",
+    "postbuild:site": "node scripts/feed.mjs",
     "build:search": "pagefind --site public",
     "smoke": "node scripts/smoke-public.mjs",
     "build": "npm run build:site && npm run build:search && npm run smoke",
@@ -24,7 +25,9 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "cheerio": "1.2.0",
     "pagefind": "1.6.0",
+    "parse-srcset": "1.0.2",
     "playwright": "1.66.1"
   }
 }
